@@ -1,0 +1,219 @@
+---
+title: "Magic keywords"
+description: "Natural-language trigger phrases that activate OMC orchestration modes inline, without running a slash command."
+---
+
+Magic keywords are phrases you type directly in a Claude Code prompt. When OMC detects a keyword, it activates the corresponding mode immediately — no confirmation required. They are optional shortcuts; natural language works fine without them.
+
+<Note>
+  Some keywords are **configurable** via `magicKeywords` in your OMC config file. Others are **hardcoded** and cannot be remapped. See [configurable vs. hardcoded](#configurable-vs-hardcoded) below.
+</Note>
+
+## Keyword reference
+
+| Keyword | Effect | Example |
+| ------- | ------ | ------- |
+| `team` | Canonical Team orchestration via staged pipeline | `/team 3:executor "fix all TypeScript errors"` |
+| `omc team` | tmux CLI workers (codex / gemini / claude) | `omc team 2:codex "security review"` |
+| `ccg` | `/ask codex` + `/ask gemini` synthesis by Claude | `/ccg review this PR` |
+| `autopilot` | Full autonomous execution (5-stage pipeline) | `autopilot: build a todo app` |
+| `ralph` | Persistence mode — loops until verified complete | `ralph: refactor auth` |
+| `ulw` / `ultrawork` | Maximum parallelism with parallel agent orchestration | `ulw fix all errors` |
+| `ralplan` | Iterative planning with consensus structured deliberation | `ralplan this feature` |
+| `deep-interview` | Socratic requirements clarification with ambiguity gating | `deep-interview "vague idea"` |
+| `deepsearch` | Codebase-focused search routing | `deepsearch for auth middleware` |
+| `ultrathink` | Deep reasoning mode | `ultrathink about this architecture` |
+| `cancelomc` / `stopomc` | Stop all active OMC modes | `stopomc` |
+
+---
+
+## Keyword details
+
+### team
+
+Activates the canonical staged pipeline: `team-plan → team-prd → team-exec → team-verify → team-fix (loop)`.
+
+Team is the recommended multi-agent surface starting in **v4.1.7**. The legacy `swarm` keyword has been removed — migrate to `/team`.
+
+```bash
+/team 3:executor "fix all TypeScript errors"
+/team 4:designer "implement responsive layouts for all page components"
+/team "refactor the auth module with security review"
+```
+
+For the full Team mode reference, see [Team mode](/modes/team).
+
+---
+
+### omc team
+
+Spawns real tmux worker panes running `claude`, `codex`, or `gemini` CLI processes. Workers are on-demand — they spawn for the task and exit when done.
+
+```bash
+omc team 2:codex "security review"
+omc team 2:gemini "redesign UI components for accessibility"
+omc team 1:claude "implement the payment flow"
+```
+
+`omc team` is a CLI command, not a prompt keyword. See [CLI commands — omc team](/reference/cli-commands#omc-team) for the full reference including `status` and `shutdown`.
+
+---
+
+### ccg
+
+Runs a tri-model advisor workflow: Claude routes the prompt through `/ask codex` and `/ask gemini`, then synthesizes all three responses into a final answer.
+
+```bash
+/ccg review this PR — architecture (Codex) and UI components (Gemini)
+```
+
+Best for work that spans both backend logic (Codex's strength) and UI/UX concerns (Gemini's strength) in a single task.
+
+---
+
+### autopilot
+
+Activates full autonomous execution. OMC runs the five-stage pipeline — expansion, planning, execution, QA, validation — and does not stop until the task is verified complete.
+
+```bash
+autopilot: build a REST API for managing tasks
+autopilot: add OAuth login to the existing app
+```
+
+Additional trigger phrases: `auto pilot`, `full auto`, `fullsend`.
+
+---
+
+### ralph
+
+Activates persistence mode. Claude loops through verify-and-fix cycles until the task is definitively complete. Ralph will not stop on a partial result.
+
+```bash
+ralph: refactor auth
+ralph: fix all failing tests
+```
+
+<Tip>
+  **ralph includes ultrawork automatically.** When you activate ralph, it enables ultrawork's parallel execution alongside the persistence loop. You do not need to type both.
+</Tip>
+
+<Note>
+  The keyword detector matches only the word `ralph`. Phrases like `don't stop` and `must complete` are interpreted by Claude through the configured CLAUDE.md instructions, not by the hook-based keyword detector.
+</Note>
+
+---
+
+### ulw / ultrawork
+
+Activates maximum parallelism mode. OMC spawns multiple agents and distributes independent work items across them simultaneously for burst throughput.
+
+```bash
+ulw fix all errors
+ultrawork implement user authentication with OAuth
+```
+
+<Note>
+  Use Team mode (`/team`) for coordinated multi-agent work with task dependency management. Use `ultrawork` for burst parallelism where Team overhead is disproportionate to the task.
+</Note>
+
+---
+
+### ralplan
+
+Activates iterative planning with consensus structured deliberation (RALPLAN-DR). Three agents — `planner`, `architect`, and `critic` — independently produce and challenge a plan until they reach consensus.
+
+```bash
+ralplan this feature
+ralplan the migration from REST to GraphQL
+```
+
+Use `--deliberate` for high-risk work that needs deeper structured deliberation before any execution starts.
+
+<Note>
+  The `plan this` and `plan the` keyword triggers were removed. Use `ralplan` or `/oh-my-claudecode:omc-plan` instead.
+</Note>
+
+---
+
+### deep-interview
+
+Activates the Socratic requirements interview. OMC uses ambiguity-gated questioning to surface hidden assumptions and measure clarity across weighted dimensions before writing any code.
+
+```bash
+deep-interview "I want to build a task management app"
+deep-interview "vague idea about a recommendation system"
+```
+
+Additional trigger phrase: `ouroboros`.
+
+---
+
+### deepsearch
+
+Routes the query to the `explore` agent for thorough codebase search using multiple parallel search strategies.
+
+```bash
+deepsearch for auth middleware
+deepsearch for files that import the utils module
+```
+
+Additional trigger phrases: `search the codebase`, `find in codebase`.
+
+---
+
+### ultrathink
+
+Activates deep reasoning mode. Claude applies extended deliberation before responding, useful for architecture decisions, complex debugging, and design tradeoffs.
+
+```bash
+ultrathink about this architecture
+ultrathink why the caching layer is causing stale reads
+```
+
+Additional trigger phrases: `think hard`, `think deeply`.
+
+---
+
+### cancelomc / stopomc
+
+Cancels all active OMC modes. Clears state files and stops any running persistence or pipeline loops.
+
+```bash
+stopomc
+cancelomc
+```
+
+Additional trigger phrase: `cancel`.
+
+---
+
+## Configurable vs. hardcoded
+
+Some keywords can be remapped in your OMC configuration file (`config.jsonc`) using the `magicKeywords` field:
+
+**Configurable keywords** (can be changed):
+
+- `ultrawork` (alias: `ulw`)
+- `deepsearch`
+- `deepanalyze`
+- `ultrathink`
+
+**Hardcoded keywords** (cannot be changed):
+
+- `autopilot`
+- `ralph`
+- `ccg`
+- `ralplan`
+- `cancelomc` / `stopomc`
+
+---
+
+## Removed keywords
+
+The following keywords existed in earlier versions and have been removed:
+
+| Removed keyword | Replacement |
+| --------------- | ----------- |
+| `swarm` | Use `/team` or `omc team` |
+| `plan this` | Use `ralplan` or `/oh-my-claudecode:omc-plan` |
+| `plan the` | Use `ralplan` or `/oh-my-claudecode:omc-plan` |

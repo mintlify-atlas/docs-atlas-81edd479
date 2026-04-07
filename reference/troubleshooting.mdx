@@ -1,0 +1,297 @@
+---
+title: "Troubleshooting"
+description: "Solutions for common oh-my-claudecode issues including hook failures, team configuration, rate limits, platform compatibility, and context window management."
+---
+
+When something is not working as expected, start with `/omc-doctor`. It runs a suite of diagnostics and prints what is installed, what is missing, and what needs attention.
+
+```bash
+/oh-my-claudecode:omc-doctor
+```
+
+`omc-doctor` checks:
+- Plugin installation and version
+- MCP server registration
+- Hook registration in `hooks.json`
+- `.omc/` directory structure and permissions
+- Environment variable conflicts
+- Node.js version compatibility
+
+<Tip>
+Run `/omc-doctor` as the first step for any issue before digging deeper. Most problems — missing hooks, broken MCP tools, stale config — surface here with actionable fixes.
+</Tip>
+
+---
+
+## Installation and setup
+
+<AccordionGroup>
+  <Accordion title="Issues after update">
+    After updating OMC from the plugin marketplace, configuration files are not automatically refreshed. Re-run setup to apply the latest CLAUDE.md and hook definitions:
+
+    ```bash
+    /oh-my-claudecode:omc-setup
+    ```
+
+    This downloads the latest CLAUDE.md, reconfigures agents, and re-registers hooks and MCP servers. Your existing project CLAUDE.md is preserved unless you explicitly request overwrite.
+  </Accordion>
+
+  <Accordion title="Plugin cache issues">
+    If Claude Code is loading a stale version of OMC after an update, run `/omc-doctor` first. It will identify whether the plugin cache is stale and guide you through clearing it.
+
+    ```bash
+    /oh-my-claudecode:omc-doctor
+    ```
+  </Accordion>
+
+  <Accordion title="Configuration not applying">
+    OMC configuration follows this precedence order (highest to lowest):
+
+    1. Project-scoped `./.claude/CLAUDE.md`
+    2. Global `~/.claude/CLAUDE.md`
+    3. Built-in defaults
+
+    If your configuration is not taking effect, check which level is active and whether a higher-priority config is shadowing your changes. Run `/omc-setup --local` to write a project-scoped config, or `/omc-setup --global` for global.
+
+    <Note>
+    When both project and global CLAUDE.md files exist, the project-scoped file takes precedence. Changes to the global file will not apply to projects that have their own CLAUDE.md.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Preserving existing CLAUDE.md">
+    By default, `/omc-setup` runs in preserve mode: it will not overwrite a CLAUDE.md file that already exists. To force an overwrite and get the latest OMC defaults:
+
+    ```bash
+    /oh-my-claudecode:omc-setup --overwrite
+    ```
+
+    If you want to merge changes manually, back up your existing CLAUDE.md before running setup.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Hooks
+
+<AccordionGroup>
+  <Accordion title="Hooks not firing">
+    If magic keywords are not triggering skills or lifecycle hooks are not running, check whether the `DISABLE_OMC` environment variable is set:
+
+    ```bash
+    echo $DISABLE_OMC
+    ```
+
+    If it is set to `1`, hooks are globally disabled. Unset it:
+
+    ```bash
+    unset DISABLE_OMC
+    ```
+
+    To skip only specific hooks without disabling all of OMC:
+
+    ```bash
+    export OMC_SKIP_HOOKS="keyword-detector,persistent-mode"
+    ```
+
+    After adjusting environment variables, restart Claude Code for the changes to take effect.
+  </Accordion>
+
+  <Accordion title="Context window full — compaction hooks">
+    When the context window approaches capacity, the `ctx%` indicator in the HUD climbs toward 100%. The `pre-compact` hook fires automatically on `PreCompact` events to save critical information to `.omc/notepad.md` before compaction.
+
+    To monitor context usage in real time, enable the `contextBar` HUD element:
+
+    ```json
+    {
+      "omcHud": {
+        "preset": "focused",
+        "elements": {
+          "contextBar": true
+        }
+      }
+    }
+    ```
+
+    If you find context filling repeatedly on long tasks, break the task into smaller units or use `ralph` with `ralplan` so planning artifacts persist across compaction events.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Teams and multi-agent
+
+<AccordionGroup>
+  <Accordion title="Teams not working">
+    The team pipeline requires the experimental agent teams feature to be enabled. If `omc team` commands return errors or agents are not spawning, set the environment variable before launching Claude Code:
+
+    ```bash
+    export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+    ```
+
+    Add this to your `~/.bashrc` or `~/.zshrc` to make it permanent. Restart Claude Code after setting it.
+
+    Verify the variable is set in the current session:
+
+    ```bash
+    echo $CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
+    ```
+  </Accordion>
+
+  <Accordion title="Codex or Gemini workers not spawning">
+    The `ccg` skill and `omc team N:codex|gemini` require the respective CLI tools to be installed and accessible on your `PATH`:
+
+    - **Codex**: Install the OpenAI Codex CLI and ensure it is authenticated
+    - **Gemini**: Install the Google Gemini CLI and ensure it is authenticated
+
+    Additionally, an active tmux session is required for Codex and Gemini workers. If tmux is not running, workers cannot be launched.
+
+    Check that the CLIs resolve correctly:
+
+    ```bash
+    which codex
+    which gemini
+    ```
+
+    If either command fails, install or add it to your `PATH`.
+
+    <Warning>
+    As of v4.4.0, the `x` (Codex) and `g` (Gemini) MCP server providers were removed. Use `omc team N:codex` or `omc team N:gemini` via the CLI instead.
+    </Warning>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Rate limits and long-running tasks
+
+<AccordionGroup>
+  <Accordion title="Rate limits — omc wait and auto-resume">
+    When you hit Claude API rate limits during a long task, use `omc wait` to pause and auto-resume when the limit window resets:
+
+    ```bash
+    omc wait
+    ```
+
+    To auto-resume from the beginning of a new session when the limit clears:
+
+    ```bash
+    omc wait --start
+    ```
+
+    `omc wait` monitors the rate limit state and restarts the active workflow automatically when capacity is available again, so you do not need to manually retry.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Platform compatibility
+
+<AccordionGroup>
+  <Accordion title="tmux not found">
+    Several OMC features — including Codex/Gemini worker spawning, the `qa-tester` agent, and some HUD modes — require tmux.
+
+    <Tabs>
+      <Tab title="macOS">
+        ```bash
+        brew install tmux
+        ```
+      </Tab>
+      <Tab title="Ubuntu / Debian">
+        ```bash
+        sudo apt-get install tmux
+        ```
+      </Tab>
+      <Tab title="Fedora / RHEL">
+        ```bash
+        sudo dnf install tmux
+        ```
+      </Tab>
+      <Tab title="Arch Linux">
+        ```bash
+        sudo pacman -S tmux
+        ```
+      </Tab>
+    </Tabs>
+
+    After installing, start a tmux session before launching Claude Code:
+
+    ```bash
+    tmux new-session -s main
+    ```
+  </Accordion>
+
+  <Accordion title="Windows — WSL2 or psmux">
+    OMC is not natively supported on Windows. Use one of these approaches:
+
+    **WSL2 (recommended):** Run Claude Code inside Windows Subsystem for Linux 2. This gives you a full Linux environment with native tmux support.
+
+    ```powershell
+    # Enable WSL2 (run as Administrator)
+    wsl --install
+    ```
+
+    Then install tmux inside your WSL2 distribution and run Claude Code there.
+
+    **psmux:** If you need tmux compatibility without WSL2, `psmux` provides a PowerShell-compatible tmux alternative. Install it and configure OMC to use it:
+
+    ```bash
+    export OMC_TMUX_CMD=psmux
+    ```
+
+    <Note>
+    WSL2 is the recommended path for Windows users. psmux may not support all OMC features that depend on tmux.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Common error reference
+
+<AccordionGroup>
+  <Accordion title="'omc-doctor' shows missing MCP servers">
+    MCP servers are registered during `/omc-setup`. If they are missing, re-run setup:
+
+    ```bash
+    /oh-my-claudecode:omc-setup
+    ```
+
+    If the problem persists, check that Claude Code has write permission to its settings directory (`~/.claude/`) and that no other process is locking the settings file.
+  </Accordion>
+
+  <Accordion title="Subagent type not recognized">
+    If an agent delegation fails with "subagent_type not recognized", verify the agent name uses the full prefix:
+
+    ```
+    oh-my-claudecode:executor   ✓
+    executor                    ✗
+    ```
+
+    Also check that you are not passing a bare Anthropic model ID as the `subagent_type` on Bedrock. OMC enforces this at the `pre-tool-enforcer` hook level.
+  </Accordion>
+
+  <Accordion title="HUD shows 'CLI error' instead of status">
+    This error appears when the OMC npm package cannot be located outside a Node.js project directory. It is a diagnostic message, not a crash.
+
+    Fix: ensure the `oh-my-claude-sisyphus` package is installed globally:
+
+    ```bash
+    npm list -g oh-my-claude-sisyphus
+    ```
+
+    If it is missing:
+
+    ```bash
+    npm install -g oh-my-claude-sisyphus@latest
+    ```
+  </Accordion>
+
+  <Accordion title="State tools — cancel does not clear skill-active mode">
+    In older versions, the `skill-active` state was not registered as a clearable mode. As of v4.10.2 this is fixed. Update to the latest version and re-run `/omc-setup`:
+
+    ```bash
+    # Update via the plugin marketplace, then:
+    /oh-my-claudecode:omc-setup
+    ```
+  </Accordion>
+</AccordionGroup>

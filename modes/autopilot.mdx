@@ -1,0 +1,131 @@
+---
+title: "Autopilot"
+description: "Full autonomous 5-stage pipeline from idea to working, verified code. Triggered by 'autopilot', 'auto pilot', 'full auto', or 'fullsend'."
+---
+
+Autopilot takes a brief description of what you want to build and autonomously handles the full lifecycle: requirements analysis, technical design, planning, parallel implementation, QA cycling, and multi-perspective validation.
+
+## Magic keyword triggers
+
+Autopilot activates automatically when your prompt contains any of these phrases:
+
+- `autopilot`
+- `auto pilot` (with space or hyphen)
+- `full auto`
+- `fullsend`
+
+```
+autopilot: build a REST API for managing tasks
+full auto: refactor the auth module
+```
+
+## The 5 stages
+
+<Steps>
+  <Step title="Phase 0 — Expansion">
+    Converts your idea into a detailed specification. `analyst` (Opus) extracts requirements; `architect` (Opus) produces the technical spec, written to `.omc/autopilot/spec.md`.
+
+    **Skipped when** a ralplan consensus plan (`.omc/plans/ralplan-*.md`) already exists, or when a deep-interview spec (`.omc/specs/deep-interview-*.md`) is present.
+
+    If your input is vague (no file paths, function names, or concrete anchors), autopilot offers to redirect to `/deep-interview` for Socratic clarification first.
+  </Step>
+  <Step title="Phase 1 — Planning">
+    `architect` (Opus) creates an implementation plan from the spec; `critic` (Opus) validates it. Output: `.omc/plans/autopilot-impl.md`.
+
+    **Skipped when** a ralplan consensus plan is already present — the plan has already been architecture-reviewed and critic-validated.
+  </Step>
+  <Step title="Phase 2 — Execution">
+    Implements the plan using Ralph + Ultrawork for parallel execution. Agents are routed by task complexity:
+
+    - Simple tasks → `executor` (Haiku)
+    - Standard tasks → `executor` (Sonnet)
+    - Complex tasks → `executor` (Opus)
+
+    Independent tasks run simultaneously; dependent tasks run sequentially.
+  </Step>
+  <Step title="Phase 3 — QA">
+    Cycles build, lint, test, and fix until all checks pass (UltraQA mode). Repeats up to 5 cycles. If the same error persists across 3 consecutive cycles, autopilot stops and reports the fundamental issue for human input.
+  </Step>
+  <Step title="Phase 4 — Validation">
+    Three reviewers run in parallel; all must approve before autopilot completes:
+
+    - `architect` — functional completeness
+    - `security-reviewer` — vulnerability check
+    - `code-reviewer` — quality review
+
+    Rejected items are fixed and re-validated. If validation keeps failing after 3 rounds, autopilot stops and reports.
+  </Step>
+</Steps>
+
+After all phases pass, autopilot deletes state files and runs `/oh-my-claudecode:cancel` for a clean exit.
+
+## Agents involved
+
+| Phase | Agent | Model |
+| ----- | ----- | ----- |
+| Expansion | `analyst`, `architect` | Opus |
+| Planning | `architect`, `critic` | Opus |
+| Execution | `executor` | Haiku / Sonnet / Opus |
+| QA | build/lint/test tools | — |
+| Validation | `architect`, `security-reviewer`, `code-reviewer` | Opus / Sonnet / Opus |
+
+## HUD display
+
+While autopilot runs, the HUD statusline shows the current phase and active agent count. Configure the HUD with `/oh-my-claudecode:hud setup`.
+
+## When to use autopilot vs Team mode
+
+| | Autopilot | Team |
+| --- | --------- | ---- |
+| **Trigger** | Magic keyword | `/team` or `omc team` |
+| **Workers** | Single lead + delegated agents | N coordinated agents with task list |
+| **Best for** | End-to-end feature work, full pipelines | Parallel subtask distribution, mixed CLI workers |
+| **State** | `.omc/state/autopilot-state.json` | `.omc/state/team/` + `~/.claude/teams/` |
+| **Persistence** | Resumes from last phase | Resumes from last stage |
+
+Use autopilot when you want hands-off execution of a complete feature from idea to working code. Use Team when you need to distribute work across many agents simultaneously or mix Claude, Codex, and Gemini workers.
+
+## Resuming
+
+If autopilot is cancelled or fails, run it again with the same invocation — it resumes from the last completed phase automatically:
+
+```
+/oh-my-claudecode:autopilot
+```
+
+## Configuration
+
+Optional settings in `.claude/settings.json`:
+
+```json
+{
+  "omc": {
+    "autopilot": {
+      "maxIterations": 10,
+      "maxQaCycles": 5,
+      "maxValidationRounds": 3,
+      "pauseAfterExpansion": false,
+      "pauseAfterPlanning": false,
+      "skipQa": false,
+      "skipValidation": false
+    }
+  }
+}
+```
+
+## 3-stage pipeline
+
+For the highest-quality output, chain three quality gates before autopilot:
+
+```
+/deep-interview "vague idea"
+  → Socratic Q&A → spec (ambiguity ≤ 20%)
+  → /ralplan --direct → consensus plan (Planner/Architect/Critic approved)
+  → autopilot → skips Phase 0 + Phase 1, starts at Phase 2 (Execution)
+```
+
+When autopilot detects a ralplan consensus plan, Phases 0 and 1 are skipped because requirements have already been validated by the deep-interview ambiguity gate and architecture-reviewed by the ralplan Architect and Critic agents.
+
+<Tip>
+  For vague or open-ended requests, run `/deep-interview` first. It uses Socratic questioning to eliminate hidden assumptions before any code is written.
+</Tip>

@@ -1,0 +1,381 @@
+---
+title: "CLI commands"
+description: "Complete reference for all omc CLI commands, flags, and usage examples."
+---
+
+The `omc` CLI is installed alongside the oh-my-claudecode plugin and provides utilities for team orchestration, provider queries, rate-limit management, live monitoring, and notification configuration. All commands run in your terminal, not inside a Claude Code session.
+
+<Note>
+  Most `omc` commands that spawn worker processes require an active **tmux** session. See [platform support](/installation#platform--tmux) for install instructions per OS.
+</Note>
+
+---
+
+## omc team
+
+Spawn real tmux worker panes running the specified CLI provider and coordinate them on a shared task.
+
+### Starting a team
+
+```bash
+omc team N:provider "task description"
+```
+
+| Parameter | Description |
+| --------- | ----------- |
+| `N` | Number of worker panes to spawn. |
+| `provider` | Worker type: `claude`, `codex`, or `gemini`. |
+| `task` | High-level description passed to each worker. |
+
+<CodeGroup>
+
+```bash Claude workers
+omc team 1:claude "implement the payment flow"
+```
+
+```bash Codex workers
+omc team 2:codex "review auth module for security issues"
+```
+
+```bash Gemini workers
+omc team 2:gemini "redesign UI components for accessibility"
+```
+
+</CodeGroup>
+
+Workers are on-demand: they spawn when the command runs and exit when their task completes. There is no idle resource usage between tasks.
+
+| Surface | Workers | Best for |
+| ------- | ------- | -------- |
+| `omc team N:claude "..."` | N Claude CLI panes | General implementation via Claude CLI |
+| `omc team N:codex "..."` | N Codex CLI panes | Code review, security analysis, architecture |
+| `omc team N:gemini "..."` | N Gemini CLI panes | UI/UX design, docs, large-context tasks |
+
+<Note>
+  `codex` and `gemini` workers require their respective CLIs to be installed and authenticated:
+
+  ```bash
+  npm install -g @openai/codex
+  npm install -g @google/gemini-cli
+  ```
+</Note>
+
+### Topology behavior
+
+| Context | Behavior |
+| ------- | -------- |
+| Inside classic tmux (`$TMUX` set) | Reuses the current tmux surface for split-pane or `--new-window` layouts |
+| Inside cmux (`CMUX_SURFACE_ID` without `$TMUX`) | Launches a detached tmux session for workers |
+| Plain terminal | Launches a detached tmux session for workers |
+
+### omc team status
+
+Check the current state of a running team job.
+
+```bash
+omc team status <team-name>
+```
+
+```bash
+omc team status auth-review
+```
+
+The team name is derived from the task description (slugified). OMC prints the state to stdout.
+
+### omc team shutdown
+
+Stop all workers in a team and clean up its state.
+
+```bash
+omc team shutdown <team-name> [--force]
+```
+
+```bash
+omc team shutdown auth-review
+omc team shutdown auth-review --force
+```
+
+| Flag | Description |
+| ---- | ----------- |
+| `--force` | Terminate workers immediately without waiting for graceful exit. |
+
+<Note>
+  Shutdown only clears `.omc/state/team/<team-name>` for the targeted team. It never affects sibling teams running in the same session.
+</Note>
+
+---
+
+## omc ask
+
+Run a provider CLI against a prompt and save a reusable markdown artifact.
+
+```bash
+omc ask <provider> "<prompt>"
+omc ask <provider> --prompt "<prompt>"
+omc ask <provider> --agent-prompt <agent> --prompt "<prompt>"
+```
+
+| Argument | Description |
+| -------- | ----------- |
+| `provider` | Provider to query: `claude`, `codex`, or `gemini`. |
+| `"prompt"` | Prompt string (positional or via `--prompt`). |
+
+### Flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--prompt <text>` | Prompt passed to the provider CLI. Equivalent to the positional argument. |
+| `--agent-prompt <name>` | Named agent role to inject as a system prompt before the user prompt (e.g. `executor`). |
+
+### Examples
+
+<CodeGroup>
+
+```bash Positional prompt
+omc ask claude "review this migration plan"
+```
+
+```bash --prompt flag
+omc ask codex --prompt "identify architecture risks"
+omc ask gemini --prompt "propose UI polish ideas"
+```
+
+```bash With agent role
+omc ask claude --agent-prompt executor --prompt "draft implementation steps"
+```
+
+</CodeGroup>
+
+### Artifacts
+
+Every `omc ask` invocation writes a markdown artifact to:
+
+```
+.omc/artifacts/ask/<provider>-<slug>-<timestamp>.md
+```
+
+Artifacts are plain markdown files containing the provider's full response. Use them as input for subsequent tasks or slash commands.
+
+### Environment variables
+
+| Variable | Description |
+| -------- | ----------- |
+| `OMC_ASK_ADVISOR_SCRIPT` | Override the advisor script path. |
+| `OMC_ASK_ORIGINAL_TASK` | Inject the original task description into the advisor context. |
+
+<Warning>
+  The phase-1 aliases `OMX_ASK_ADVISOR_SCRIPT` and `OMX_ASK_ORIGINAL_TASK` still work but emit deprecation warnings. Migrate to the `OMC_` prefix.
+</Warning>
+
+---
+
+## omc wait
+
+Detect Claude Code rate limits and optionally auto-resume the session when the limit resets.
+
+```bash
+omc wait           # Check status and display guidance
+omc wait --start   # Enable the auto-resume daemon
+omc wait --stop    # Disable the auto-resume daemon
+```
+
+<Warning>
+  `omc wait` requires an active tmux session. It uses tmux session detection to monitor and resume Claude Code automatically.
+</Warning>
+
+### Flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--start` | Enable the background daemon. The daemon polls for rate-limit recovery and resumes the Claude Code session when the limit resets. |
+| `--stop` | Disable the daemon and stop auto-resume behavior. |
+
+### Usage
+
+Run `omc wait` without flags to check whether you are currently rate-limited and get guidance on when the limit will reset:
+
+```bash
+omc wait
+```
+
+To enable continuous monitoring so Claude Code resumes automatically without manual intervention:
+
+```bash
+omc wait --start
+```
+
+To turn off auto-resume when you no longer need it:
+
+```bash
+omc wait --stop
+```
+
+---
+
+## omc session search
+
+Search previous Claude Code session transcripts for content across the current project or all local projects.
+
+```bash
+omc session search "<query>"
+omc session search "<query>" [--since <duration>] [--project all] [--limit N] [--json]
+```
+
+### Examples
+
+```bash
+omc session search "team leader stale"
+omc session search notify-hook --since 7d
+omc session search provider-routing --project all --json
+```
+
+### Flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--since <duration>` | Limit results to sessions within the given duration (e.g., `7d`, `24h`). |
+| `--project all` | Search across all local Claude project transcripts, not just the current project/worktree. |
+| `--session <id>` | Restrict search to a specific session ID. |
+| `--limit <N>` | Maximum number of results to return. |
+| `--context <N>` | Number of context lines to include around each match. |
+| `--case-sensitive` | Perform a case-sensitive match. |
+| `--json` | Output structured JSON for use in scripts and automations. |
+
+The MCP surface `session_search` exposes the same functionality for agents that need to query session history programmatically.
+
+---
+
+## omc hud
+
+Render the current HUD statusline to stdout.
+
+```bash
+omc hud
+```
+
+The HUD displays live orchestration metrics — active agent count, todo progress, context window usage, mode status, and more — in a compact format suitable for embedding in a tmux status bar.
+
+<Tip>
+  To configure which HUD elements are shown, use the `/oh-my-claudecode:hud` slash command inside Claude Code. HUD presets include `minimal`, `focused`, `full`, `dense`, `analytics`, and `opencode`.
+</Tip>
+
+Example output:
+
+```
+[OMC] ralph:iteration-2 | agents:3 | todos:4/7 | ctx:62%
+```
+
+Session state files and replay logs are written alongside the HUD:
+
+```bash
+# Session summaries
+.omc/sessions/*.json
+
+# Replay event logs
+.omc/state/agent-replay-*.jsonl
+```
+
+---
+
+## omc config-stop-callback
+
+Configure notification integrations that fire when a Claude Code session ends (the `stop` lifecycle event).
+
+```bash
+omc config-stop-callback <platform> [flags]
+```
+
+| Platform | Description |
+| -------- | ----------- |
+| `telegram` | Send a Telegram message via bot token and chat ID. |
+| `discord` | Send a Discord message via webhook URL. |
+| `slack` | Send a Slack message via incoming webhook URL. |
+
+### Common flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--enable` | Activate this notification channel. |
+| `--tag-list "<tags>"` | Set the full list of mention tags, comma-separated (replaces any existing list). |
+| `--add-tag <tag>` | Append a single tag to the existing list. |
+| `--remove-tag <tag>` | Remove a single tag from the existing list. |
+| `--clear-tags` | Remove all tags from the list. |
+| `--show` | Print the current configuration for this platform. |
+
+### Telegram-specific flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--token <bot_token>` | Telegram bot token. |
+| `--chat <chat_id>` | Telegram chat ID to send messages to. |
+
+### Discord-specific flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--webhook <url>` | Discord incoming webhook URL. |
+
+### Slack-specific flags
+
+| Flag | Description |
+| ---- | ----------- |
+| `--webhook <url>` | Slack incoming webhook URL. |
+
+### Examples
+
+<Tabs>
+  <Tab title="Telegram">
+    ```bash
+    # Full setup
+    omc config-stop-callback telegram --enable --token <bot_token> --chat <chat_id> --tag-list "@alice,bob"
+
+    # Incremental tag management
+    omc config-stop-callback telegram --add-tag charlie
+    omc config-stop-callback telegram --remove-tag @alice
+
+    # Inspect current config
+    omc config-stop-callback telegram --show
+    ```
+  </Tab>
+  <Tab title="Discord">
+    ```bash
+    # Full setup
+    omc config-stop-callback discord --enable --webhook <url> --tag-list "@here,123456789012345678,role:987654321098765432"
+
+    # Incremental tag management
+    omc config-stop-callback discord --add-tag @everyone
+    omc config-stop-callback discord --remove-tag @here
+    omc config-stop-callback discord --clear-tags
+
+    # Inspect current config
+    omc config-stop-callback discord --show
+    ```
+  </Tab>
+  <Tab title="Slack">
+    ```bash
+    # Full setup
+    omc config-stop-callback slack --enable --webhook <url> --tag-list "<!here>,<@U1234567890>"
+
+    # Inspect current config
+    omc config-stop-callback slack --show
+    ```
+  </Tab>
+</Tabs>
+
+### Tag format by platform
+
+| Platform | Supported tag formats |
+| -------- | --------------------- |
+| **Telegram** | Plain names are normalized to `@name` automatically (e.g. `alice` → `@alice`). |
+| **Discord** | `@here`, `@everyone`, numeric user IDs (rendered as `<@id>`), `role:<id>` (rendered as `<@&id>`). |
+| **Slack** | `<@MEMBER_ID>`, `<!channel>`, `<!here>`, `<!everyone>`, `<!subteam^GROUP_ID>`. |
+
+<Note>
+  `file` callbacks ignore all tag options. Tags only affect platform message payloads.
+</Note>
+
+For interactive notification setup, use the slash command inside Claude Code:
+
+```bash
+/oh-my-claudecode:configure-notifications
+```

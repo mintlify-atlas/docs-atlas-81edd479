@@ -1,0 +1,168 @@
+---
+title: 'Setup and configuration'
+description: 'Configure oh-my-claudecode for a single project or across all Claude Code sessions.'
+---
+
+OMC supports two configuration levels: a user-level file that applies globally, and a project-level file that overrides it for a specific repository. Most settings live in JSONC files; Claude Code behavior (agent instructions, skill injection) lives in generated `CLAUDE.md` files.
+
+## Config file locations
+
+| Scope | Path | Applied when |
+|-------|------|--------------|
+| User (global) | `~/.config/claude-omc/config.jsonc` | All Claude Code sessions |
+| Project | `.claude/omc.jsonc` | Current project only |
+
+<Note>
+Both files use JSONC format (JSON with comment support). They are not TypeScript config files — do not use `.ts` or `.json` extensions.
+</Note>
+
+## Configuration priority
+
+When the same setting appears in multiple places, the highest-priority source wins. Sources are resolved in this order, with later entries taking precedence:
+
+```
+Defaults
+  → User config   (~/.config/claude-omc/config.jsonc)
+  → Project config (.claude/omc.jsonc)
+  → Environment variables
+```
+
+Environment variables always override file-based config, making them suitable for CI overrides or one-off model changes.
+
+## Basic config structure
+
+A minimal `config.jsonc` covers three sections: per-agent model assignments, feature toggles, and magic keyword aliases.
+
+```jsonc
+{
+  // Per-agent model assignments
+  "agents": {
+    "explore": { "model": "haiku" },
+    "executor": { "model": "sonnet" },
+    "architect": { "model": "opus" }
+  },
+
+  // Feature toggles
+  "features": {
+    "parallelExecution": true,
+    "lspTools": true,
+    "astTools": true
+  },
+
+  // Magic keyword customization
+  "magicKeywords": {
+    "ultrawork": ["ultrawork", "ulw", "parallel"],
+    "search": ["search", "find", "locate"],
+    "analyze": ["analyze", "investigate", "examine"],
+    "ultrathink": ["ultrathink", "think", "reason"]
+  }
+}
+```
+
+<Note>
+The `magicKeywords` section only allows customizing four categories: `ultrawork`, `search`, `analyze`, and `ultrathink`. Keywords like `autopilot`, `ralph`, and `ccg` are hardcoded in the keyword-detector hook and cannot be changed via config files.
+</Note>
+
+## Running setup
+
+OMC generates `CLAUDE.md` files during setup. These files inject agent instructions and skill configuration into Claude Code sessions. You must run setup at least once before using OMC.
+
+### Project-scoped setup (recommended)
+
+Applies OMC only to the current project:
+
+<Steps>
+  <Step title="Open Claude Code in your project directory">
+    Navigate to the project you want to enable OMC for.
+  </Step>
+  <Step title="Run the project setup command">
+    ```bash
+    /oh-my-claudecode:omc-setup --local
+    ```
+  </Step>
+  <Step title="Verify the generated file">
+    OMC creates `./.claude/CLAUDE.md` in your project. Your global `~/.claude/CLAUDE.md` is left unchanged.
+  </Step>
+</Steps>
+
+Project-scoped setup keeps OMC isolated to that repository. Other projects are unaffected.
+
+### Global setup
+
+Applies OMC to all Claude Code sessions on your machine:
+
+<Steps>
+  <Step title="Run the global setup command">
+    ```bash
+    /oh-my-claudecode:omc-setup
+    ```
+  </Step>
+  <Step title="Choose overwrite or preserve mode">
+    The wizard will ask how to handle your existing `~/.claude/CLAUDE.md`.
+
+    - **Overwrite** (default): replaces the file with OMC's config
+    - **Preserve**: keeps your existing file as-is; OMC writes its config to `~/.claude/CLAUDE-omc.md` and force-loads it when you run `omc`
+  </Step>
+</Steps>
+
+<Warning>
+Global setup modifies `~/.claude/CLAUDE.md`, which affects all Claude Code projects. Use project-scoped setup if you only want OMC active in specific repositories.
+</Warning>
+
+### Verifying setup
+
+Run the diagnostics tool after setup to confirm everything is working:
+
+```bash
+/oh-my-claudecode:omc-doctor
+```
+
+The doctor checks dependency installation, configuration file validity, hook registration status, agent availability, and skill registration.
+
+## CLAUDE.md files
+
+Setup generates `CLAUDE.md` files in addition to `config.jsonc`. These files carry agent behavior instructions that Claude Code reads at session start.
+
+| Scope | File | Controls |
+|-------|------|----------|
+| Global | `~/.claude/CLAUDE.md` | Default behavior across all projects |
+| Project | `.claude/CLAUDE.md` | Per-project overrides and context |
+
+You can edit `.claude/CLAUDE.md` directly to add project-specific context such as tech stack details, conventions, or architecture notes:
+
+```markdown
+# Project context
+
+This is a TypeScript monorepo using Bun, React, and PostgreSQL.
+
+## Conventions
+
+- Use functional components
+- All API routes in /src/api
+- Tests alongside source files
+```
+
+## When to re-run setup
+
+<AccordionGroup>
+  <Accordion title="After initial installation">
+    Setup must be run once before OMC is active. Without it, hooks and agent instructions are not loaded.
+  </Accordion>
+  <Accordion title="After a plugin update">
+    OMC updates may include changes to `CLAUDE.md`. Re-run setup to apply the latest configuration:
+
+    ```bash
+    /oh-my-claudecode:omc-setup
+    ```
+  </Accordion>
+  <Accordion title="On a new machine">
+    Run setup on each machine where you use Claude Code. Config files and generated `CLAUDE.md` files are not synced automatically.
+  </Accordion>
+  <Accordion title="When starting a new project">
+    Use the `--local` flag to create a project-scoped config without affecting your global setup:
+
+    ```bash
+    /oh-my-claudecode:omc-setup --local
+    ```
+  </Accordion>
+</AccordionGroup>

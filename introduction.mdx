@@ -1,0 +1,99 @@
+---
+title: "Introduction"
+description: "Multi-agent orchestration for Claude Code. Zero learning curve. Maximum power."
+---
+
+oh-my-claudecode (OMC) is a plugin for Claude Code that turns it into a fully orchestrated multi-agent system. You describe what you want — OMC dispatches specialized agents, parallelizes work across them, routes each task to the right model tier, and loops until everything is verified complete.
+
+There are no configuration files to learn, no new DSL to memorize, and no manual wiring of agents. OMC intercepts Claude Code lifecycle events through hooks, detects magic keywords in your prompts, and activates the right workflow automatically.
+
+## Why oh-my-claudecode?
+
+Two problems make large AI-assisted development sessions difficult:
+
+**Cognitive overhead.** Getting the most out of Claude Code requires knowing which agents exist, when to delegate, which model to use, and how to coordinate parallel work. Most developers either under-use the primitives or spend more time managing the system than building.
+
+**Partial completion.** Individual AI sessions stop when they hit complexity. A real project needs planning, execution, testing, and verification to actually complete — not just a single response.
+
+OMC solves both. It wraps Claude Code's primitives into proven workflows so you get the power of multi-agent orchestration without the learning curve.
+
+<CardGroup cols={2}>
+  <Card title="Zero configuration" icon="wand-magic-sparkles">
+    Works out of the box with intelligent defaults. No YAML, no config files, no setup beyond a single `/omc-setup` command.
+  </Card>
+  <Card title="Team-first orchestration" icon="people-group">
+    Team is the canonical multi-agent surface — a staged pipeline that plans, executes, verifies, and fixes in coordinated loops.
+  </Card>
+  <Card title="Natural language interface" icon="comment">
+    No commands to memorize. Type `autopilot: build a REST API` and OMC handles the rest. Magic keywords activate workflows inline.
+  </Card>
+  <Card title="Automatic parallelization" icon="bolt">
+    Complex tasks are decomposed and distributed across specialized agents. The right agent runs the right sub-task at the right time.
+  </Card>
+  <Card title="Persistent execution" icon="arrows-rotate">
+    OMC won't silently stop on a hard task. Ralph mode loops with verify-and-fix cycles until the task is fully done or explicitly cancelled.
+  </Card>
+  <Card title="Smart model routing" icon="route">
+    Haiku for fast lookups, Sonnet for implementation, Opus for architecture decisions. Routing is automatic and saves 30–50% on token costs.
+  </Card>
+  <Card title="Skill learning" icon="graduation-cap">
+    Extract hard-won debugging knowledge into portable skill files. Skills auto-inject into context when their triggers match your next task.
+  </Card>
+  <Card title="Real-time visibility" icon="gauge">
+    The HUD statusline shows active agents, task progress, and context usage while work is in flight — no guessing what is happening.
+  </Card>
+</CardGroup>
+
+## Core concepts
+
+### Orchestration modes
+
+OMC provides several modes for different use cases. Each is activated by a magic keyword directly in your prompt:
+
+| Mode | Keyword | Best for |
+|---|---|---|
+| **Team** | `/team N:executor "..."` | Coordinated staged pipeline across Claude agents |
+| **Autopilot** | `autopilot: ...` | End-to-end feature work with minimal ceremony |
+| **Ralph** | `ralph: ...` | Tasks that must complete fully — no silent partials |
+| **Ultrawork** | `ulw ...` | Burst parallel fixes and refactors |
+| **CCG** | `/ccg ...` | Tri-model synthesis using Codex, Gemini, and Claude |
+
+### Specialized agents
+
+OMC ships with 19+ specialized agents covering every phase of development: exploration, requirements analysis, planning, architecture, implementation, testing, code review, security review, and documentation. Each agent has a defined role, a default model tier, and a focused tool set. OMC picks the right agent automatically based on the task.
+
+### Skill system
+
+Skills are reusable prompt files that encode hard-won knowledge from real sessions — debugging techniques, architecture patterns, project-specific gotchas. Skills are stored in `.omc/skills/` (project-scoped) or `~/.omc/skills/` (global). When their trigger keywords appear in your prompt, they auto-inject into the agent's context — no manual recall needed.
+
+### HUD statusline
+
+While OMC is working, a live statusline in Claude Code shows you what is happening:
+
+```
+[OMC] autopilot:execution | agents:3 | todos:2/5 | ctx:45%
+```
+
+This tells you the active pipeline stage, how many agents are running, task progress, and context window usage.
+
+## Multi-AI providers (optional)
+
+OMC can optionally spawn workers using Codex CLI or Gemini CLI alongside Claude. This is not required — OMC works fully without either. When available, they extend OMC's reach:
+
+| Provider | What it enables |
+|---|---|
+| Gemini CLI | Design review, UI consistency, large-context tasks (1M token window) |
+| Codex CLI | Architecture validation, security analysis, code review cross-check |
+
+Use `omc team N:codex "..."` or `omc team N:gemini "..."` to spawn tmux workers from either provider on demand.
+
+## Ready to start?
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Install OMC and run your first orchestrated task in under 5 minutes.
+  </Card>
+  <Card title="Installation" icon="download" href="/installation">
+    Full installation reference with setup scopes, verification, and update procedures.
+  </Card>
+</CardGroup>

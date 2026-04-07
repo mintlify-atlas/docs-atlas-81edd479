@@ -1,0 +1,132 @@
+---
+title: "Custom skills"
+description: "Create project-specific or personal skill files that auto-inject when relevant context is detected."
+---
+
+Custom skills are YAML-frontmatter Markdown files that you write and store locally. When OMC detects matching context in a prompt, the skill file is loaded into the agent's context automatically — no manual recall needed. Skills capture hard-won debugging knowledge, project-specific conventions, and reusable workflows so they are never lost between sessions.
+
+## Scope and priority
+
+Custom skills live in one of two locations depending on who needs them:
+
+<CardGroup cols={2}>
+  <Card title="Project scope" icon="folder">
+    `.omc/skills/` in your repository root. Version-controlled and shared with your team. Takes priority over user-scope skills with the same name.
+  </Card>
+  <Card title="User scope" icon="user">
+    `~/.omc/skills/` in your home directory. Available across all your projects. Used as a fallback when no project-scope skill matches.
+  </Card>
+</CardGroup>
+
+| | Project scope | User scope |
+|---|---|---|
+| **Path** | `.omc/skills/` | `~/.omc/skills/` |
+| **Shared with** | Team (version-controlled) | All your projects |
+| **Priority** | Higher (overrides user) | Lower (fallback) |
+
+## Skill file format
+
+Each skill is a single `.md` file with a YAML frontmatter block followed by the skill content in Markdown.
+
+```yaml
+# .omc/skills/fix-proxy-crash.md
+---
+name: Fix Proxy Crash
+description: aiohttp proxy crashes on ClientDisconnectedError
+triggers: ["proxy", "aiohttp", "disconnected"]
+source: extracted
+---
+Wrap handler at server.py:42 in try/except ClientDisconnectedError.
+The crash occurs when the client disconnects before the response is sent.
+Always catch ClientDisconnectedError silently — do not re-raise or log it.
+```
+
+### Frontmatter fields
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `name` | Yes | Human-readable skill name shown in `/skill list` |
+| `description` | Yes | One-line summary of what the skill addresses |
+| `triggers` | Yes | Array of strings; any match in the prompt loads the skill |
+| `source` | No | How the skill was created: `extracted`, `manual`, or `imported` |
+
+The body after the frontmatter is injected as-is into the agent context when any trigger word appears in the user's prompt.
+
+## Managing skills
+
+Use the `/skill` command to manage your local skill library:
+
+```bash
+/skill list              # List all available skills (project + user scope)
+/skill add               # Create a new skill interactively
+/skill remove <name>     # Delete a skill by name
+/skill edit <name>       # Open a skill for editing
+/skill search <query>    # Search skill names and descriptions
+```
+
+<Note>
+  `/skill list` shows skills from both scopes. Project-scope skills are marked separately from user-scope skills so you can see which are shared with your team.
+</Note>
+
+## Auto-injection
+
+OMC scans every incoming prompt for trigger words. When a match is found, the skill file is appended to the agent's context before execution begins. This happens automatically — you do not need to reference the skill manually.
+
+<Steps>
+  <Step title="Trigger detected">
+    A prompt contains one or more words from a skill's `triggers` array. Detection is case-insensitive.
+  </Step>
+  <Step title="Skill loaded">
+    The matching skill file's body is injected into the agent context alongside the user's prompt.
+  </Step>
+  <Step title="Agent executes">
+    The agent reads the skill content as additional context before responding. Project-scope skills take priority when multiple skills match.
+  </Step>
+</Steps>
+
+**Example:** If you have a skill with `triggers: ["proxy", "aiohttp"]` and you ask `why does the proxy crash on disconnect?`, the skill is loaded automatically.
+
+## Auto-learning with `/learner`
+
+Instead of writing skill files by hand, use `/learner` to extract reusable patterns from a completed session:
+
+```bash
+/learner
+```
+
+The `learner` analyzes recent tool use and conversation history, identifies patterns worth preserving, and generates a skill file with appropriate triggers and body content. Quality gates prevent low-value or overly specific patterns from being extracted.
+
+<Tip>
+  Run `/learner` at the end of any session where you discovered a non-obvious fix or learned how a tricky part of the codebase works. The extracted skill will activate automatically in future sessions when the same context arises.
+</Tip>
+
+## Example: team workflow skill
+
+A project-scope skill for enforcing commit conventions across the team:
+
+```yaml
+# .omc/skills/commit-conventions.md
+---
+name: Commit Conventions
+description: Project commit message format and branch naming rules
+triggers: ["commit", "git commit", "branch name", "pr title"]
+source: manual
+---
+Commit format: <type>(<scope>): <summary>
+
+Types: feat, fix, docs, refactor, test, chore
+Scope: api, auth, ui, db, infra
+
+Examples:
+  feat(auth): add OAuth2 PKCE flow
+  fix(api): handle empty pagination cursor
+  refactor(db): extract query builder to separate module
+
+Branch naming: <type>/<issue-number>-<short-description>
+  feat/142-oauth-pkce
+  fix/198-pagination-cursor
+
+PR titles must match the commit format of the primary commit.
+```
+
+When any team member types `commit` or `git commit`, this skill is loaded and the conventions are enforced without anyone needing to remember or look them up.

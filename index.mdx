@@ -1,97 +1,81 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "oh-my-claudecode"
+description: "Multi-agent orchestration for Claude Code. Zero learning curve. Maximum power."
 ---
 
-## Setting up
+oh-my-claudecode (OMC) turns Claude Code into a fully orchestrated multi-agent system. Describe what you want to build and OMC dispatches specialized agents, parallelizes execution, routes to the right model tier, and loops until everything is verified — all automatically.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    From zero to your first orchestrated task in under 5 minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Installation" icon="download" href="/installation">
+    Install via the Claude Code plugin marketplace — no npm required.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Team Mode" icon="users" href="/modes/team">
+    The canonical multi-agent surface with staged pipeline execution.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="CLI Reference" icon="terminal" href="/reference/cli-commands">
+    Complete reference for all `omc` commands and flags.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## How it works
 
-Everything you need to create world-class documentation.
+OMC intercepts Claude Code lifecycle events through hooks, detects magic keywords in your prompts, and activates the appropriate workflow — no config files to edit.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+```
+User prompt → Keyword detection → Skill activation → Agent dispatch → Verified output
+```
 
-## Need inspiration?
+<CardGroup cols={3}>
+  <Card title="Autopilot" icon="plane" href="/modes/autopilot">
+    Full 5-stage pipeline from idea to working code.
+  </Card>
+  <Card title="Team" icon="people-group" href="/modes/team">
+    Staged pipeline with coordinated Claude agents.
+  </Card>
+  <Card title="Ralph" icon="arrows-rotate" href="/modes/ralph">
+    Persistent loop that won't stop until the task is done.
+  </Card>
+  <Card title="Ultrawork" icon="bolt" href="/modes/ultrawork">
+    Maximum parallelism for burst fixes and refactors.
+  </Card>
+  <Card title="CCG" icon="brain" href="/modes/ccg">
+    Tri-model synthesis with Codex + Gemini + Claude.
+  </Card>
+  <Card title="Agents" icon="robot" href="/agents/overview">
+    19+ specialized agents across 4 execution lanes.
+  </Card>
+</CardGroup>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+## Get started
+
+<Steps>
+  <Step title="Install the plugin">
+    Add the OMC marketplace and install the plugin inside Claude Code:
+
+    ```bash
+    /plugin marketplace add https://github.com/Yeachan-Heo/oh-my-claudecode
+    /plugin install oh-my-claudecode
+    ```
+  </Step>
+  <Step title="Run setup">
+    Initialize OMC configuration for your project or globally:
+
+    ```bash
+    /omc-setup
+    ```
+  </Step>
+  <Step title="Build something">
+    Describe your task — OMC handles the rest:
+
+    ```
+    autopilot: build a REST API for managing tasks
+    ```
+  </Step>
+</Steps>
+
+<Note>
+  OMC works with Claude Max/Pro subscription or an Anthropic API key. No additional services required for core functionality.
+</Note>

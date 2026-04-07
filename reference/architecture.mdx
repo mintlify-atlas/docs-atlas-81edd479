@@ -1,0 +1,546 @@
+---
+title: "Architecture"
+description: "How oh-my-claudecode orchestrates multi-agent workflows through four interlocking systems: Hooks, Skills, Agents, and State."
+---
+
+oh-my-claudecode enables Claude Code to orchestrate specialized agents through a skill-based routing system built on four interlocking systems. Hooks detect lifecycle events, Skills inject behaviors, Agents execute specialized work, and State tracks progress across context resets.
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                         OH-MY-CLAUDECODE                                 │
+│                     Intelligent Skill Activation                         │
+└─────────────────────────────────────────────────────────────────────────┘
+
+  User Input                      Skill Detection                 Execution
+  ──────────                      ───────────────                 ─────────
+       │                                │                              │
+       ▼                                ▼                              ▼
+┌─────────────┐              ┌──────────────────┐           ┌─────────────────┐
+│  "ultrawork │              │   CLAUDE.md      │           │ SKILL ACTIVATED │
+│   refactor  │─────────────▶│   Auto-Routing   │──────────▶│                 │
+│   the API"  │              │                  │           │ ultrawork +     │
+└─────────────┘              │ Task Type:       │           │ default +       │
+                             │  - Implementation│           │ git-master      │
+                             │  - Multi-file    │           │                 │
+                             │  - Parallel OK   │           │ ┌─────────────┐ │
+                             │                  │           │ │ Parallel    │ │
+                             │ Skills:          │           │ │ agents      │ │
+                             │  - ultrawork ✓   │           │ │ launched    │ │
+                             │  - default ✓     │           │ └─────────────┘ │
+                             │  - git-master ✓  │           │                 │
+                             └──────────────────┘           │ ┌─────────────┐ │
+                                                            │ │ Atomic      │ │
+                                                            │ │ commits     │ │
+                                                            │ └─────────────┘ │
+                                                            └─────────────────┘
+```
+
+The four systems flow in sequence:
+
+```
+User Input → Hooks (event detection) → Skills (behavior injection)
+           → Agents (task execution) → State (progress tracking)
+```
+
+---
+
+## Agent system
+
+OMC provides 19 specialized agents organized into four lanes. Each agent is invoked as `oh-my-claudecode:<agent-name>` and runs on the appropriate model tier.
+
+### Build/analysis lane
+
+Covers the full development lifecycle from exploration to verification.
+
+| Agent | Default model | Role |
+|-------|--------------|------|
+| `explore` | haiku | Codebase discovery, file and symbol mapping |
+| `analyst` | opus | Requirements analysis, hidden constraint discovery |
+| `planner` | opus | Task sequencing, execution plan creation |
+| `architect` | opus | System design, interface definition, trade-off analysis |
+| `debugger` | sonnet | Root-cause analysis, build error resolution |
+| `executor` | sonnet | Code implementation, refactoring |
+| `verifier` | sonnet | Completion verification, test adequacy confirmation |
+| `tracer` | sonnet | Evidence-driven causal tracing, competing hypothesis analysis |
+
+### Review lane
+
+Quality gates before handoff. Catches correctness and security issues.
+
+| Agent | Default model | Role |
+|-------|--------------|------|
+| `security-reviewer` | sonnet | Security vulnerabilities, trust boundaries, authn/authz review |
+| `code-reviewer` | opus | Comprehensive code review, API contracts, backward compatibility |
+
+### Domain lane
+
+Domain experts called in when needed.
+
+| Agent | Default model | Role |
+|-------|--------------|------|
+| `test-engineer` | sonnet | Test strategy, coverage, flaky-test hardening |
+| `designer` | sonnet | UI/UX architecture, interaction design |
+| `writer` | haiku | Documentation, migration notes |
+| `qa-tester` | sonnet | Interactive CLI/service runtime validation via tmux |
+| `scientist` | sonnet | Data analysis, statistical research |
+| `git-master` | sonnet | Git operations, commits, rebase, history management |
+| `document-specialist` | sonnet | External documentation, API/SDK reference lookup |
+| `code-simplifier` | opus | Code clarity, simplification, maintainability improvement |
+
+### Coordination lane
+
+Challenges plans and designs made by other agents. A plan passes only when no gaps can be found.
+
+| Agent | Default model | Role |
+|-------|--------------|------|
+| `critic` | opus | Gap analysis of plans and designs, multi-angle review |
+
+### Model routing
+
+OMC uses three model tiers matched to task complexity:
+
+| Tier | Model | Characteristics | Cost |
+|------|-------|----------------|------|
+| LOW | haiku | Fast and inexpensive | Low |
+| MEDIUM | sonnet | Balanced performance and cost | Medium |
+| HIGH | opus | Highest-quality reasoning | High |
+
+Default assignments by role:
+- **haiku** — fast lookups and simple tasks (`explore`, `writer`)
+- **sonnet** — code implementation, debugging, testing (`executor`, `debugger`, `test-engineer`)
+- **opus** — architecture, strategic analysis, review (`architect`, `planner`, `critic`, `code-reviewer`)
+
+### Delegation
+
+Work is delegated through the Task tool with intelligent model routing:
+
+```typescript
+Task(
+  subagent_type="oh-my-claudecode:executor",
+  model="sonnet",
+  prompt="Implement feature..."
+)
+```
+
+**Delegate to agents when:**
+- Multiple files need to change
+- Refactoring is required
+- Debugging or root-cause analysis is needed
+- Code review or security review is needed
+- Planning or research is required
+
+**Handle directly when:**
+- Simple file lookups
+- Straightforward question answering
+- Single-command sequential operations
+
+### Typical agent workflow
+
+```
+explore → analyst → planner → critic → executor → verifier
+(discover) (analyze)  (sequence) (review)  (implement) (confirm)
+```
+
+<Tip>
+Override the model for any agent by passing `model=opus` in the Task call. For example, use `executor` with `model=opus` for complex refactoring that benefits from deeper reasoning.
+</Tip>
+
+---
+
+## Skills system
+
+Skills are **behavior injections** that modify how the orchestrator operates. Instead of swapping agents, skills add capabilities on top of existing agents. OMC provides 31 skills total (28 user-invocable + 3 internal/pipeline).
+
+### Three-layer composition model
+
+Skills compose in three layers:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  GUARANTEE LAYER (optional)                                  │
+│  ralph: "Cannot stop until verified done"                   │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  ENHANCEMENT LAYER (0-N skills)                              │
+│  ultrawork (parallel) | git-master (commits) | frontend-ui-ux│
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  EXECUTION LAYER (primary skill)                             │
+│  default (build) | orchestrate (coordinate) | planner (plan) │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Formula:** `[Execution skill] + [0-N enhancements] + [optional guarantee]`
+
+Example:
+```
+Task: "ultrawork: refactor API with proper commits"
+Active skills: ultrawork + default + git-master
+```
+
+### Invoking skills
+
+<Tabs>
+  <Tab title="Slash commands">
+    ```bash
+    /oh-my-claudecode:autopilot build me a todo app
+    /oh-my-claudecode:ralph refactor the auth module
+    /oh-my-claudecode:team 3:executor "implement fullstack app"
+    ```
+  </Tab>
+  <Tab title="Magic keywords">
+    Include a keyword anywhere in natural language and the skill activates automatically:
+
+    ```bash
+    autopilot build me a todo app      # activates autopilot
+    ralph: refactor the auth module    # activates ralph
+    ultrawork implement OAuth          # activates ultrawork
+    ```
+  </Tab>
+</Tabs>
+
+### Core workflow skills
+
+<AccordionGroup>
+  <Accordion title="autopilot — full autonomous pipeline">
+    Full autonomous 5-stage pipeline from idea to working code.
+
+    **Triggers:** `autopilot`, `build me`, `I want a`
+
+    ```bash
+    autopilot build me a REST API with authentication
+    ```
+  </Accordion>
+
+  <Accordion title="ralph — repeating loop until verified complete">
+    Repeating loop that does not stop until work is verified complete. The `verifier` agent confirms completion before the loop exits.
+
+    **Triggers:** `ralph`, `don't stop`, `must complete`
+
+    ```bash
+    ralph: refactor the authentication module
+    ```
+  </Accordion>
+
+  <Accordion title="ultrawork — maximum parallelism">
+    Launches multiple agents simultaneously for maximum throughput.
+
+    **Triggers:** `ultrawork`, `ulw`
+
+    ```bash
+    ultrawork implement user authentication with OAuth
+    ```
+  </Accordion>
+
+  <Accordion title="team — N coordinated agents">
+    Coordinates N Claude agents with a 5-stage pipeline: `plan → prd → exec → verify → fix`.
+
+    ```bash
+    /oh-my-claudecode:team 3:executor "implement fullstack todo app"
+    ```
+  </Accordion>
+
+  <Accordion title="ccg — Claude + Codex + Gemini">
+    Fans out to Codex and Gemini simultaneously; Claude synthesizes the results.
+
+    **Triggers:** `ccg`, `claude-codex-gemini`
+
+    ```bash
+    ccg: review this authentication implementation
+    ```
+  </Accordion>
+
+  <Accordion title="ralplan — consensus-based planning">
+    Iterative planning: Planner, Architect, and Critic loop until they reach consensus.
+
+    **Triggers:** `ralplan`
+
+    ```bash
+    ralplan this feature
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Magic keyword reference
+
+| Keyword | Effect |
+|---------|--------|
+| `ultrawork`, `ulw`, `uw` | Parallel agent orchestration |
+| `autopilot`, `build me`, `I want a`, `e2e this` | Autonomous execution pipeline |
+| `ralph`, `don't stop`, `must complete`, `until done` | Loop until verified complete |
+| `ccg`, `claude-codex-gemini` | 3-model orchestration |
+| `ralplan` | Consensus-based planning |
+| `code review`, `review code` | Comprehensive code review mode |
+| `deepsearch`, `search the codebase` | Codebase search mode |
+| `ultrathink`, `think hard`, `think deeply` | Deep reasoning mode |
+| `tdd`, `test first`, `red green` | TDD workflow |
+| `cancelomc`, `stopomc` | Cancel active execution mode |
+
+<Note>
+The `autopilot`, `ralph`, and `ccg` triggers are hardcoded in the `keyword-detector` hook and cannot be changed through `config.jsonc`. The four configurable keyword categories (ultrawork, search, analyze, ultrathink) live under `magicKeywords` in `config.jsonc`.
+</Note>
+
+---
+
+## Hooks system
+
+Hooks are code that reacts to Claude Code lifecycle events. They run automatically when a user submits a prompt, uses a tool, or starts and ends a session. OMC implements agent delegation, keyword detection, and state persistence through 20 hooks across 11 lifecycle events.
+
+### Lifecycle events
+
+| Event | When it fires | OMC usage |
+|-------|--------------|-----------|
+| `UserPromptSubmit` | User submits a prompt | Magic keyword detection, skill injection |
+| `SessionStart` | Session begins | Initial setup, project memory load |
+| `PreToolUse` | Before a tool is used | Permission validation, parallel execution hints |
+| `PermissionRequest` | Permission requested | Bash command permission handling |
+| `PostToolUse` | After a tool is used | Result validation, project memory update |
+| `PostToolUseFailure` | After a tool fails | Error recovery handling |
+| `SubagentStart` | Subagent starts | Agent tracking |
+| `SubagentStop` | Subagent stops | Agent tracking, output verification |
+| `PreCompact` | Before context compaction | Preserve critical information, save project memory |
+| `Stop` | Claude is about to stop | Persistent mode enforcement, code simplification |
+| `SessionEnd` | Session ends | Session data cleanup |
+
+### system-reminder injection
+
+Hooks inject additional context to Claude via `<system-reminder>` tags:
+
+| Pattern | Meaning |
+|---------|---------|
+| `hook success: Success` | Hook ran normally, continue as planned |
+| `hook additional context: ...` | Additional context information, take note |
+| `[MAGIC KEYWORD: ...]` | Magic keyword detected, execute indicated skill |
+| `The boulder never stops` | ralph/ultrawork mode is active |
+
+### Key hooks
+
+**keyword-detector** — fires on `UserPromptSubmit`. Detects magic keywords in user input and activates the corresponding skill.
+
+**persistent-mode** — fires on `Stop`. When a persistent mode (ralph, ultrawork) is active, prevents Claude from stopping until work is verified complete.
+
+**pre-compact** — fires on `PreCompact`. Saves critical information to the notepad before the context window is compressed.
+
+**subagent-tracker** — fires on `SubagentStart` and `SubagentStop`. Tracks currently running agents and validates output on stop.
+
+**context-guard-stop** — fires on `Stop`. Monitors context usage and warns when approaching the limit.
+
+**code-simplifier** — fires on `Stop`. Disabled by default. When enabled, automatically simplifies modified files when Claude stops.
+
+Enable `code-simplifier` via config:
+
+```json
+{
+  "codeSimplifier": {
+    "enabled": true,
+    "extensions": [".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs"],
+    "maxFiles": 10
+  }
+}
+```
+
+### Hook registration structure
+
+OMC hooks are declared in `hooks.json`. Each hook is a Node.js script with a timeout:
+
+```json
+{
+  "UserPromptSubmit": [
+    {
+      "matcher": "*",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node scripts/keyword-detector.mjs",
+          "timeout": 5
+        }
+      ]
+    }
+  ]
+}
+```
+
+### Disabling hooks
+
+<Tabs>
+  <Tab title="Disable all hooks">
+    ```bash
+    export DISABLE_OMC=1
+    ```
+  </Tab>
+  <Tab title="Skip specific hooks">
+    ```bash
+    export OMC_SKIP_HOOKS="keyword-detector,persistent-mode"
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## State management
+
+OMC stores task progress and project knowledge in the `.omc/` directory. The state system preserves critical information even when context compaction resets the context window.
+
+### Directory structure
+
+```
+.omc/
+├── state/                    # Per-mode state files
+│   ├── autopilot-state.json  # autopilot progress
+│   ├── ralph-state.json      # ralph loop state
+│   ├── team/                 # team task state
+│   └── sessions/             # per-session state
+│       └── {sessionId}/
+├── notepad.md                # Compaction-resistant memo pad
+├── project-memory.json       # Project knowledge store
+├── plans/                    # Execution plans
+├── notepads/                 # Per-plan knowledge capture
+│   └── {plan-name}/
+│       ├── learnings.md
+│       ├── decisions.md
+│       ├── issues.md
+│       └── problems.md
+├── autopilot/                # autopilot artifacts
+│   └── spec.md
+├── research/                 # Research results
+└── logs/                     # Execution logs
+```
+
+Global state lives at `~/.omc/state/{name}.json`. Legacy locations are auto-migrated on read.
+
+### Notepad
+
+**File:** `.omc/notepad.md`
+
+The notepad survives context compaction. Content written here persists even after the context window is reset.
+
+**MCP tools:**
+
+| Tool | Description |
+|------|-------------|
+| `notepad_read` | Read notepad contents |
+| `notepad_write_priority` | Write high-priority memo (permanent retention) |
+| `notepad_write_working` | Write working memo |
+| `notepad_write_manual` | Write manual memo |
+| `notepad_prune` | Clean up old memos |
+| `notepad_stats` | View notepad statistics |
+
+**How it works:**
+1. On `PreCompact`, important information is saved to the notepad.
+2. After compaction, notepad contents are re-injected into context.
+3. Agents use the notepad to recover previous context.
+
+### Project memory
+
+**File:** `.omc/project-memory.json`
+
+Project memory is a persistent store for project-level knowledge that survives across sessions.
+
+**MCP tools:**
+
+| Tool | Description |
+|------|-------------|
+| `project_memory_read` | Read project memory |
+| `project_memory_write` | Overwrite entire project memory |
+| `project_memory_add_note` | Add a note |
+| `project_memory_add_directive` | Add a directive |
+
+**Lifecycle integration:**
+- `SessionStart` — load project memory and inject into context
+- `PostToolUse` — extract project knowledge from tool results and save
+- `PreCompact` — save project memory before context compaction
+
+### Per-plan knowledge capture
+
+**Path:** `.omc/notepads/{plan-name}/`
+
+| File | Contents |
+|------|----------|
+| `learnings.md` | Discovered patterns, successful approaches |
+| `decisions.md` | Architecture decisions and rationale |
+| `issues.md` | Problems and blockers |
+| `problems.md` | Technical debt and cautions |
+
+All entries are timestamped automatically.
+
+### Persistent memory tags
+
+For critical information, use `<remember>` tags directly in context:
+
+```xml
+<!-- Retained for 7 days -->
+<remember>API endpoint changed to /v2</remember>
+
+<!-- Retained permanently -->
+<remember priority>Never access production DB directly</remember>
+```
+
+| Tag | Retention |
+|-----|-----------|
+| `<remember>` | 7 days |
+| `<remember priority>` | Permanent |
+
+### Centralizing state across worktrees
+
+By default, state lives in the project's `.omc/` directory and is deleted when the worktree is removed. To persist state across worktree deletions:
+
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+export OMC_STATE_DIR="$HOME/.claude/omc"
+```
+
+State is then stored at `~/.claude/omc/{project-identifier}/`. The project identifier is a hash of the Git remote URL, so the same repository shares state across different worktrees.
+
+---
+
+## Team pipeline mechanics
+
+Team is the default multi-agent orchestrator and uses a canonical staged pipeline:
+
+```
+team-plan → team-prd → team-exec → team-verify → team-fix (loop)
+```
+
+| Stage | Transition condition |
+|-------|---------------------|
+| `team-plan` → `team-prd` | Planning and decomposition complete |
+| `team-prd` → `team-exec` | Acceptance criteria and scope are explicit |
+| `team-exec` → `team-verify` | All execution tasks reach terminal states |
+| `team-verify` → `team-fix` or `complete` | Verification decides next step |
+| `team-fix` → `team-exec` or `complete` | Fixes feed back into execution |
+
+The `team-fix` loop is bounded by a maximum attempt count. Exceeding that bound transitions the pipeline to `failed`. Terminal states are `complete`, `failed`, and `cancelled`. If a team run is interrupted, OMC detects existing team state and resumes from the last incomplete stage.
+
+---
+
+## MCP tool integration
+
+OMC registers MCP servers on setup. Tools are available to all agents within a session.
+
+<AccordionGroup>
+  <Accordion title="State and memory tools">
+    - `state_read`, `state_write`, `state_clear`, `state_list_active`, `state_get_status`
+    - `project_memory_read`, `project_memory_write`, `project_memory_add_note`, `project_memory_add_directive`
+    - `notepad_read`, `notepad_write_priority`, `notepad_write_working`, `notepad_write_manual`, `notepad_prune`, `notepad_stats`
+  </Accordion>
+
+  <Accordion title="Code intelligence tools">
+    - `lsp_diagnostics` — type errors for a single file
+    - `lsp_diagnostics_directory` — project-wide type checking
+    - `lsp_document_symbols` — function/class/variable outline for a file
+    - `lsp_workspace_symbols` — search symbols by name across the workspace
+    - `lsp_hover` — type info at a position
+    - `lsp_find_references` — find all references to a symbol
+    - `ast_grep_search` — structural code pattern search
+    - `ast_grep_replace` — structural code transformation
+  </Accordion>
+
+  <Accordion title="Trace tools">
+    - `trace_timeline` — chronological agent turn and mode event timeline
+    - `trace_summary` — aggregate statistics (turn counts, timing, token usage)
+  </Accordion>
+</AccordionGroup>

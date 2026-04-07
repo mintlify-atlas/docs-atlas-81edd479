@@ -1,0 +1,106 @@
+---
+title: 'OpenClaw'
+description: 'Forward Claude Code session events to an OpenClaw gateway to trigger automated workflows.'
+---
+
+OpenClaw integration lets oh-my-claudecode forward session events — session start, tool use, user questions, and more — to an OpenClaw gateway. The gateway can then trigger any automation you define: posting to Discord, running a webhook, or waking an external agent.
+
+## Quick setup
+
+Run the notification configuration wizard and choose **openclaw** when prompted:
+
+```
+/oh-my-claudecode:configure-notifications
+```
+
+At the provider prompt, type `openclaw` and select **OpenClaw Gateway**. The wizard writes `~/.claude/omc_config.openclaw.json` for you.
+
+## Manual configuration
+
+Create `~/.claude/omc_config.openclaw.json` with your gateway definition and hook assignments:
+
+```json
+{
+  "enabled": true,
+  "gateways": {
+    "my-gateway": {
+      "url": "https://your-gateway.example.com/wake",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" },
+      "method": "POST",
+      "timeout": 10000
+    }
+  },
+  "hooks": {
+    "session-start": {
+      "gateway": "my-gateway",
+      "instruction": "Session started for {{projectName}}",
+      "enabled": true
+    },
+    "stop": {
+      "gateway": "my-gateway",
+      "instruction": "Session stopping for {{projectName}}",
+      "enabled": true
+    }
+  }
+}
+```
+
+You can define multiple named gateways and assign each hook to a different one.
+
+## Supported hook events
+
+Six hook events are active in the bridge. Each event fires automatically at the corresponding point in the session lifecycle.
+
+<Note>
+`pre-tool-use` and `post-tool-use` fire on every tool invocation. Enable them only if your gateway can handle high-frequency payloads.
+</Note>
+
+| Event | Trigger | Key template variables |
+|-------|---------|----------------------|
+| `session-start` | Session begins | `{{sessionId}}`, `{{projectName}}`, `{{projectPath}}` |
+| `stop` | Claude response completes | `{{sessionId}}`, `{{projectName}}` |
+| `keyword-detector` | Every prompt submission | `{{prompt}}`, `{{sessionId}}` |
+| `ask-user-question` | Claude requests user input | `{{question}}`, `{{sessionId}}` |
+| `pre-tool-use` | Before tool invocation | `{{toolName}}`, `{{sessionId}}` |
+| `post-tool-use` | After tool invocation | `{{toolName}}`, `{{sessionId}}` |
+
+Template variables are interpolated into the `instruction` string before the payload is sent to the gateway.
+
+## Environment variables
+
+<CardGroup cols={2}>
+  <Card title="Core variables" icon="gear">
+    | Variable | Description |
+    |----------|-------------|
+    | `OMC_OPENCLAW=1` | Enable OpenClaw forwarding |
+    | `OMC_OPENCLAW_DEBUG=1` | Enable debug logging for gateway requests |
+    | `OMC_OPENCLAW_CONFIG=/path/to/config.json` | Override the default config file path |
+  </Card>
+  <Card title="Reply channel variables" icon="reply">
+    Set these when your gateway needs to route responses back to a specific channel.
+
+    | Variable | Description |
+    |----------|-------------|
+    | `OPENCLAW_REPLY_CHANNEL` | Reply channel type (e.g. `discord`) |
+    | `OPENCLAW_REPLY_TARGET` | Channel ID |
+    | `OPENCLAW_REPLY_THREAD` | Thread ID |
+  </Card>
+</CardGroup>
+
+## Gateway reference implementation
+
+A working demo gateway is included in the repository:
+
+```
+scripts/openclaw-gateway-demo.mjs
+```
+
+The demo gateway listens for incoming OpenClaw payloads and relays them to Discord via ClawdBot. Use it as a starting point for your own gateway implementation.
+
+```bash
+node scripts/openclaw-gateway-demo.mjs
+```
+
+<Tip>
+Set `OMC_OPENCLAW_DEBUG=1` while testing to log every outbound request and response in the terminal, which makes it easier to verify your gateway is receiving events correctly.
+</Tip>

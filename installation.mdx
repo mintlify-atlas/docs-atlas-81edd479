@@ -1,0 +1,207 @@
+---
+title: "Installation"
+description: "Install oh-my-claudecode via the Claude Code plugin marketplace and configure it for your project or globally."
+---
+
+## Prerequisites
+
+| Requirement | Details |
+|---|---|
+| Claude Code | Must be installed and working |
+| Authentication | Claude Max/Pro subscription, or `ANTHROPIC_API_KEY` set |
+
+<Note>
+  Only the Claude Code plugin method is supported. Direct npm or bun global installs are not supported and may not work correctly.
+</Note>
+
+## Plugin marketplace install
+
+Install OMC by running two commands inside a Claude Code session:
+
+<Steps>
+  <Step title="Add the marketplace source">
+    Register the OMC GitHub repository as a Claude Code plugin source:
+
+    ```bash
+    /plugin marketplace add https://github.com/Yeachan-Heo/oh-my-claudecode
+    ```
+  </Step>
+  <Step title="Install the plugin">
+    Download and install the plugin from the registered source:
+
+    ```bash
+    /plugin install oh-my-claudecode
+    ```
+
+    The plugin system handles dependency installation and hook setup automatically.
+  </Step>
+  <Step title="Run setup">
+    Initialize OMC configuration. Choose project-scoped or global based on your needs (see below):
+
+    ```bash
+    /omc-setup
+    ```
+  </Step>
+  <Step title="Verify the installation">
+    Confirm everything is working correctly:
+
+    ```bash
+    /oh-my-claudecode:omc-doctor
+    ```
+  </Step>
+</Steps>
+
+## Setup scopes
+
+Running `/omc-setup` configures OMC by writing a `CLAUDE.md` file that activates agents, skills, hooks, and keyword detection. You choose whether that configuration applies to one project or all your projects.
+
+<Tabs>
+  <Tab title="Project-scoped (recommended)">
+    Apply OMC only to the current project:
+
+    ```bash
+    /oh-my-claudecode:omc-setup --local
+    ```
+
+    - Writes configuration to `./.claude/CLAUDE.md` in the current directory
+    - Has no effect on other projects or your global Claude Code settings
+    - Safe to commit to version control to share OMC settings with your team
+    - Your existing global `~/.claude/CLAUDE.md` is preserved unchanged
+
+    Use project-scoped setup when you want per-project isolation or when working in a shared repository.
+  </Tab>
+  <Tab title="Global">
+    Apply OMC to all Claude Code sessions across all projects:
+
+    ```bash
+    /oh-my-claudecode:omc-setup
+    ```
+
+    - Writes configuration to `~/.claude/CLAUDE.md`
+    - Takes effect in every project you open with Claude Code
+
+    <Warning>
+      Global setup will ask whether to overwrite your existing `~/.claude/CLAUDE.md`. The default action is overwrite. If you choose preserve mode instead, plain `claude` keeps your base config unchanged and `omc` force-loads a companion config file at launch.
+    </Warning>
+  </Tab>
+</Tabs>
+
+### Configuration precedence
+
+When both a project-scoped and a global config exist, the project-scoped config takes precedence:
+
+```
+./.claude/CLAUDE.md  (project)  →  overrides  →  ~/.claude/CLAUDE.md  (global)
+```
+
+## Verifying the installation
+
+Run the diagnostics command after setup to confirm everything is working:
+
+```bash
+/oh-my-claudecode:omc-doctor
+```
+
+The doctor checks:
+
+- Dependency installation status
+- Configuration file validity
+- Hook installation status
+- Agent availability
+- Skill registration status
+
+If any check fails, the output will tell you what is missing and how to fix it.
+
+## Platform support
+
+<Warning>
+  OMC features like `omc team` and rate-limit detection require **tmux**. Install tmux for your platform before using those features.
+</Warning>
+
+| Platform | Installation method | Hook type | tmux install |
+|---|---|---|---|
+| macOS | Claude Code plugin | Bash (`.sh`) | `brew install tmux` |
+| Linux (Ubuntu/Debian) | Claude Code plugin | Bash (`.sh`) | `sudo apt install tmux` |
+| Linux (Fedora) | Claude Code plugin | Bash (`.sh`) | `sudo dnf install tmux` |
+| Linux (Arch) | Claude Code plugin | Bash (`.sh`) | `sudo pacman -S tmux` |
+| Windows (WSL2) | Claude Code plugin inside WSL | Bash (`.sh`) | `sudo apt install tmux` |
+| Windows (native) | Experimental | Node.js (`.mjs`) | `winget install psmux` |
+
+<Note>
+  Native Windows support is experimental. For production use on Windows, WSL2 is recommended. On native Windows, [psmux](https://github.com/marlocarlo/psmux) provides a tmux-compatible binary with 76 tmux-compatible commands — no WSL required.
+</Note>
+
+## Optional: multi-AI providers
+
+OMC can orchestrate Codex CLI and Gemini CLI workers alongside Claude. These are entirely optional — OMC works fully without them. Install them only if you want cross-model validation or access to Gemini's 1M-token context window.
+
+| Provider | Install command | What it enables |
+|---|---|---|
+| [Gemini CLI](https://github.com/google-gemini/gemini-cli) | `npm install -g @google/gemini-cli` | Design review, UI consistency, large-context tasks |
+| [Codex CLI](https://github.com/openai/codex) | `npm install -g @openai/codex` | Architecture validation, code review cross-check |
+
+Once installed, spawn workers with:
+
+```bash
+omc team 2:codex "review auth module for security issues"
+omc team 2:gemini "redesign UI components for accessibility"
+```
+
+## Updating
+
+<Tabs>
+  <Tab title="Plugin marketplace">
+    If you installed via the Claude Code marketplace:
+
+    ```bash
+    /plugin marketplace update omc
+    ```
+
+    After updating, re-run setup to apply the latest configuration:
+
+    ```bash
+    /omc-setup
+    ```
+
+    <Note>
+      If marketplace auto-update is not enabled, you must run the update command manually before re-running setup.
+    </Note>
+  </Tab>
+  <Tab title="npm (legacy)">
+    If you are using the CLI tools via npm (the npm package is named differently from the plugin):
+
+    ```bash
+    npm i -g oh-my-claude-sisyphus@latest
+    ```
+
+    Note: the repo, plugin, and slash commands are branded **oh-my-claudecode**, but the published npm package name is `oh-my-claude-sisyphus`.
+  </Tab>
+</Tabs>
+
+### When to re-run setup
+
+Re-run `/omc-setup` (or `/oh-my-claudecode:omc-setup --local` for project scope) after:
+
+- Initial installation
+- Any OMC plugin update
+- Moving to a different machine
+- Starting a new project where you want project-scoped configuration
+
+### Troubleshooting after updates
+
+If you experience issues after updating, run the diagnostics tool to check the installation state:
+
+```bash
+/oh-my-claudecode:omc-doctor
+```
+
+## Uninstalling
+
+```bash
+/plugin uninstall oh-my-claudecode@oh-my-claudecode
+```
+
+This removes the plugin from Claude Code. You can also manually delete the generated `CLAUDE.md` files if you want to remove OMC configuration:
+
+- Project scope: `./.claude/CLAUDE.md`
+- Global scope: `~/.claude/CLAUDE.md`

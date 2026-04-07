@@ -1,0 +1,311 @@
+---
+title: "Performance monitoring"
+description: "Monitor agent performance, token usage, costs, and bottlenecks in multi-agent workflows using the Agent Observatory, session replays, and HUD integration."
+---
+
+oh-my-claudecode provides comprehensive monitoring for tracking agent performance, token usage, costs, and identifying bottlenecks in multi-agent workflows.
+
+## What you can monitor
+
+| Metric | Tool | Granularity |
+|--------|------|-------------|
+| Agent lifecycle | Agent Observatory | Per-agent |
+| Tool timing | Session Replay | Per-tool call |
+| Session-end summary | Session-end hook | Per-session |
+| File ownership | Subagent Tracker | Per-file |
+| Parallel efficiency | Observatory | Real-time |
+
+---
+
+## Agent Observatory
+
+The Agent Observatory provides real-time visibility into all running agents, their performance metrics, and potential issues.
+
+### Accessing the Observatory
+
+<Tabs>
+  <Tab title="HUD">
+    The Observatory is automatically displayed in the HUD when agents are running. Run `/oh-my-claudecode:hud` and select the `focused` or `full` preset to enable agent visibility.
+  </Tab>
+  <Tab title="Programmatic">
+    ```typescript
+    import { getAgentObservatory } from 'oh-my-claudecode/hooks/subagent-tracker';
+
+    const obs = getAgentObservatory(process.cwd());
+    console.log(obs.header);  // "Agent Observatory (3 active, 85% efficiency)"
+    obs.lines.forEach(line => console.log(line));
+    ```
+  </Tab>
+  <Tab title="CLI">
+    ```bash
+    omc hud
+    ```
+  </Tab>
+</Tabs>
+
+### Observatory output format
+
+```
+Agent Observatory (3 active, 85% efficiency)
+🟢 [a1b2c3d] executor 45s tools:12 tokens:8k $0.15 files:3
+🟢 [e4f5g6h] document-specialist 30s tools:5 tokens:3k $0.08
+🟡 [i7j8k9l] architect 120s tools:8 tokens:15k $0.42
+   └─ bottleneck: Grep (2.3s avg)
+⚠ architect: Cost $0.42 exceeds threshold
+```
+
+Each line reports: agent ID, role, duration, tool call count, approximate token usage, estimated cost in USD, and files being modified.
+
+### Status indicators
+
+| Icon | Meaning |
+|------|---------|
+| 🟢 | Healthy — agent running normally |
+| 🟡 | Warning — intervention suggested |
+| 🔴 | Critical — stale agent (>5 min) |
+
+### Efficiency metric
+
+The efficiency percentage in the Observatory header reflects what proportion of tracked agents are actively working versus stale or waiting:
+
+- **100%** — all agents actively working
+- **&lt;80%** — some agents stale or waiting
+- **&lt;50%** — significant parallelization issues
+
+```typescript
+import { calculateParallelEfficiency } from 'oh-my-claudecode/hooks/subagent-tracker';
+
+const eff = calculateParallelEfficiency(process.cwd());
+console.log(`Efficiency: ${eff.score}%`);
+console.log(`Active: ${eff.active}, Stale: ${eff.stale}, Total: ${eff.total}`);
+```
+
+---
+
+## Session-end summaries
+
+Session summaries are written at the end of each session and stored as JSON files.
+
+**Location:** `.omc/sessions/<sessionId>.json`
+
+```bash
+# List available session summaries
+ls .omc/sessions/*.json
+```
+
+<Warning>
+Session summaries are only written when the session ends normally so the `session-end` hook runs. If you terminate Claude Code forcefully, the summary file may not be created. Use the Session Replay JSONL logs as a fallback for timing and activity evidence.
+</Warning>
+
+If summary files are missing after a session:
+1. Verify HUD and hooks are installed: `/oh-my-claudecode:hud setup`
+2. Check the current workspace `.omc/sessions/` directory (not the global `~/.omc/` path)
+3. Review `.omc/state/agent-replay-*.jsonl` for equivalent activity data
+
+---
+
+## Session Replay
+
+Session Replay records agent lifecycle events as JSONL for post-session analysis and timeline visualization.
+
+**Location:** `.omc/state/agent-replay-{sessionId}.jsonl`
+
+### Event types
+
+| Event | Description |
+|-------|-------------|
+| `agent_start` | Agent spawned with task info |
+| `agent_stop` | Agent completed or failed with duration |
+| `tool_start` | Tool invocation begins |
+| `tool_end` | Tool completes with timing |
+| `file_touch` | File modified by agent |
+| `intervention` | System intervention triggered |
+
+### Replay file format
+
+Each line is a self-contained JSON event:
+
+```json
+{"t":0.0,"agent":"a1b2c3d","agent_type":"executor","event":"agent_start","task":"Implement feature","parent_mode":"ultrawork"}
+{"t":5.2,"agent":"a1b2c3d","event":"tool_start","tool":"Read"}
+{"t":5.4,"agent":"a1b2c3d","event":"tool_end","tool":"Read","duration_ms":200,"success":true}
+```
+
+### Analyzing replay data
+
+```typescript
+import { getReplaySummary } from 'oh-my-claudecode/hooks/subagent-tracker/session-replay';
+
+const summary = getReplaySummary(process.cwd(), sessionId);
+
+console.log(`Duration: ${summary.duration_seconds}s`);
+console.log(`Agents: ${summary.agents_spawned} spawned, ${summary.agents_completed} completed`);
+console.log(`Bottlenecks:`, summary.bottlenecks);
+console.log(`Files touched:`, summary.files_touched);
+```
+
+The replay system automatically identifies bottlenecks: tools averaging more than 1 second with two or more calls, sorted by impact (highest average time first).
+
+```bash
+# View recent events without any extra tooling
+tail -20 .omc/state/agent-replay-*.jsonl
+```
+
+---
+
+## HUD integration
+
+The HUD provides a live status bar updated in real time as agents run.
+
+### Presets
+
+| Preset | Focus | Elements |
+|--------|-------|----------|
+| `minimal` | Clean status | Context bar only |
+| `focused` | Task progress | Todos, agents, modes |
+| `full` | Everything | All elements enabled |
+| `analytics` | Cost tracking | Tokens, costs, efficiency |
+| `dense` | Compact all | Compressed format |
+
+### Configuration
+
+Edit `~/.claude/settings.json`:
+
+```json
+{
+  "omcHud": {
+    "preset": "focused",
+    "elements": {
+      "agents": true,
+      "todos": true,
+      "contextBar": true,
+      "analytics": true
+    }
+  }
+}
+```
+
+### Available elements
+
+| Element | Description |
+|---------|-------------|
+| `agents` | Active agent count and status |
+| `todos` | Todo progress (completed/total) |
+| `ralph` | Ralph loop iteration count |
+| `autopilot` | Autopilot phase indicator |
+| `contextBar` | Context window usage percentage |
+| `analytics` | Token and cost summary |
+
+<Tip>
+Use the `contextBar` element to watch the `ctx%` indicator. When context usage is high, the `pre-compact` hook saves critical information to `.omc/notepad.md` automatically before compaction runs.
+</Tip>
+
+---
+
+## Debugging techniques
+
+### Identifying slow agents
+
+<Steps>
+  <Step title="Check the Observatory">
+    Look for agents running longer than 2 minutes or showing 🟡/🔴 status indicators.
+  </Step>
+  <Step title="Inspect bottleneck indicators">
+    The Observatory shows a `bottleneck:` line for any agent with a tool averaging more than 1 second.
+  </Step>
+  <Step title="Review tool timings programmatically">
+    ```typescript
+    import { getAgentPerformance } from 'oh-my-claudecode/hooks/subagent-tracker';
+
+    const perf = getAgentPerformance(process.cwd(), agentId);
+    console.log('Tool timings:', perf.tool_timings);
+    console.log('Bottleneck:', perf.bottleneck);
+    ```
+  </Step>
+</Steps>
+
+### Agent flow timeline with `omc trace`
+
+Use `omc trace` (or the `/oh-my-claudecode:trace` skill) to view a chronological timeline of agent turns and mode events:
+
+```bash
+omc trace
+```
+
+For programmatic access via MCP:
+
+| Tool | Description |
+|------|-------------|
+| `trace_timeline` | Chronological agent turn and mode event timeline |
+| `trace_summary` | Aggregate statistics: turn counts, timing, token usage |
+
+### Detecting file conflicts
+
+When multiple agents modify the same file, merge conflicts can occur. Detect conflicts before they happen:
+
+```typescript
+import { detectFileConflicts } from 'oh-my-claudecode/hooks/subagent-tracker';
+
+const conflicts = detectFileConflicts(process.cwd());
+conflicts.forEach(c => {
+  console.log(`File ${c.file} touched by: ${c.agents.join(', ')}`);
+});
+```
+
+<Tip>
+Use `team N:executor` mode for automatic file ownership tracking. The team pipeline assigns exclusive file ownership per agent, preventing conflicts entirely.
+</Tip>
+
+### Intervention system
+
+OMC automatically detects problematic agents and surfaces interventions:
+
+| Intervention | Trigger | Action |
+|--------------|---------|--------|
+| `timeout` | Agent running >5 min | Kill suggested |
+| `excessive_cost` | Cost >$1.00 | Warning |
+| `file_conflict` | Multiple agents on same file | Warning |
+
+```typescript
+import { suggestInterventions } from 'oh-my-claudecode/hooks/subagent-tracker';
+
+const interventions = suggestInterventions(process.cwd());
+interventions.forEach(i => {
+  console.log(`${i.type}: ${i.reason} → ${i.suggested_action}`);
+});
+```
+
+---
+
+## Monitoring metrics reference
+
+| Metric | Source | Granularity | Notes |
+|--------|--------|-------------|-------|
+| Agent lifecycle (start, stop, duration) | Agent Observatory / Replay | Per-agent | Available in real time via HUD |
+| Tool timing (per-call duration) | Session Replay JSONL | Per-tool call | Bottlenecks flagged automatically |
+| Session-end summary | `.omc/sessions/*.json` | Per-session | Only written on clean session exit |
+| File ownership | Subagent Tracker | Per-file | Use `getFileOwnershipMap()` to inspect |
+| Parallel efficiency score | Observatory API | Real-time | 0–100%; &lt;80% indicates stale agents |
+| Token usage | HUD analytics element | Per-session | Approximate; shown in Observatory as `tokens:Nk` |
+| Cost estimate | HUD analytics element | Per-agent | Default alert threshold is $1.00 USD per agent |
+| Context window usage | HUD `contextBar` | Real-time | Shown as `ctx%`; triggers compaction hooks |
+
+---
+
+## State files reference
+
+| File | Purpose | Format |
+|------|---------|--------|
+| `.omc/state/subagent-tracking.json` | Current agent states | JSON |
+| `.omc/state/agent-replay-{id}.jsonl` | Session event timeline | JSONL |
+| `.omc/state/token-tracking.jsonl` | Token usage log | JSONL |
+| `.omc/state/analytics-summary-{id}.json` | Cached session summaries | JSON |
+| `.omc/state/subagent-tracker.lock` | Concurrent access lock | Text |
+
+To reset stale agent state, delete `.omc/state/subagent-tracking.json`. To clean up old replay files (keeps the last 10 sessions):
+
+```typescript
+import { cleanupReplayFiles } from 'oh-my-claudecode/hooks/subagent-tracker/session-replay';
+
+cleanupReplayFiles(process.cwd());
+```

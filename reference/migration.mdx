@@ -1,0 +1,260 @@
+---
+title: "Migration"
+description: "Upgrade guides for oh-my-claudecode, covering breaking changes, renamed commands, removed providers, and step-by-step migration paths across versions."
+---
+
+This guide covers migration paths between oh-my-claudecode versions. Find your current version and follow the steps for your target version.
+
+<Note>
+The npm package name is `oh-my-claude-sisyphus` — not `oh-my-claudecode`. The project, GitHub repository, plugin, and all slash commands use `oh-my-claudecode`. The npm package name was kept for backward compatibility.
+
+```bash
+npm install -g oh-my-claude-sisyphus@latest
+```
+</Note>
+
+---
+
+## Upgrade steps (any version)
+
+<Steps>
+  <Step title="Update the plugin">
+    In Claude Code, open the plugin marketplace and update oh-my-claudecode to the latest version.
+  </Step>
+  <Step title="Re-run setup">
+    After updating, always re-run setup to refresh CLAUDE.md, hooks, and MCP server registrations:
+
+    ```bash
+    /oh-my-claudecode:omc-setup
+    ```
+
+    Your existing project CLAUDE.md is preserved by default. Pass `--overwrite` to replace it with the latest OMC defaults.
+  </Step>
+  <Step title="Verify installation">
+    ```bash
+    /oh-my-claudecode:omc-doctor
+    ```
+
+    Review the output and resolve any flagged issues before continuing.
+  </Step>
+</Steps>
+
+---
+
+## Team MCP runtime → CLI (unreleased/current)
+
+The legacy team MCP runtime tools (`omc_run_team_start`, `omc_run_team_status`, `omc_run_team_wait`, `omc_run_team_cleanup`) are hard-deprecated. Calls to these tools now return:
+
+```json
+{
+  "code": "deprecated_cli_only",
+  "message": "Legacy team MCP runtime tools are deprecated. Use the omc team CLI instead."
+}
+```
+
+### Command mapping
+
+| Old (deprecated MCP runtime) | New (CLI-first) |
+|------------------------------|----------------|
+| `mcp__team__omc_run_team_start(...)` | `omc team 2:codex "task"` |
+| `mcp__team__omc_run_team_status({ job_id })` | `omc team status <team-name>` |
+| `mcp__team__omc_run_team_wait({ job_id })` | `omc team shutdown <team-name> --force` |
+| `mcp__team__omc_run_team_cleanup({ job_id })` | `omc team api list-tasks --input '{"team_name":"..."}' --json` |
+
+### Migration steps
+
+<Steps>
+  <Step title="Replace MCP runtime calls with CLI equivalents">
+    Update any scripts or skills that call the deprecated MCP tools.
+  </Step>
+  <Step title="Update /omc-teams references">
+    If you use the `/omc-teams` legacy skill, it now routes internally to `omc team ...` syntax. No action is required if you use the skill, but direct MCP calls must be updated.
+  </Step>
+  <Step title="Update OMC_ASK_* environment variables">
+    `OMC_ASK_*` is now canonical. The old `OMX_ASK_ADVISOR_SCRIPT` and `OMX_ASK_ORIGINAL_TASK` aliases emit deprecation warnings and will be removed on **2026-06-30**.
+
+    ```bash
+    # Old (deprecated, will stop working 2026-06-30)
+    export OMX_ASK_ADVISOR_SCRIPT=...
+
+    # New
+    export OMC_ASK_ADVISOR_SCRIPT=...
+    ```
+  </Step>
+</Steps>
+
+---
+
+## v4.4.0 — Codex/Gemini MCP providers removed
+
+The dedicated MCP server providers for Codex (`x`) and Gemini (`g`) were removed in v4.4.0.
+
+<Warning>
+If you have skills or automations that reference `x` or `g` as provider shortcodes in agent invocations, they will no longer work. Update them to use the CLI team syntax.
+</Warning>
+
+### Before and after
+
+```bash
+# Old — no longer works
+omc team 2:x "review auth flow"     # x = Codex provider (removed)
+omc team 2:g "review auth flow"     # g = Gemini provider (removed)
+
+# New
+omc team 2:codex "review auth flow"
+omc team 2:gemini "review auth flow"
+```
+
+The `ccg` skill (Claude + Codex + Gemini) continues to work and now uses the CLI-based worker spawning internally.
+
+---
+
+## v4.1.7 — Team is now canonical (swarm removed)
+
+The `swarm` keyword and `/omc-swarm` skill were removed in v4.1.7. `team` is the single canonical multi-agent coordination primitive.
+
+### Command mapping
+
+| Old | New |
+|-----|-----|
+| `swarm 3:executor "task"` | `omc team 3:executor "task"` |
+| `/oh-my-claudecode:omc-swarm ...` | `/oh-my-claudecode:team ...` |
+
+Update any scripts, CLAUDE.md customizations, or muscle memory that references `swarm`.
+
+---
+
+## v3.5.3 — Skill consolidation
+
+Eight deprecated skills were removed. The unified `/cancel` and `/omc-setup` commands replace them.
+
+### Removed skills
+
+| Removed skill | Replacement |
+|---------------|-------------|
+| `cancel-autopilot` | `/oh-my-claudecode:cancel` |
+| `cancel-ralph` | `/oh-my-claudecode:cancel` |
+| `cancel-ultrawork` | `/oh-my-claudecode:cancel` |
+| `cancel-ultraqa` | `/oh-my-claudecode:cancel` |
+| `omc-default` | `/oh-my-claudecode:omc-setup --local` |
+| `omc-default-global` | `/oh-my-claudecode:omc-setup --global` |
+| `planner` | `/oh-my-claudecode:plan` |
+
+### plan and ralplan keywords
+
+The `plan this` and `plan the` magic keywords were removed as standalone triggers. Use `ralplan` instead for consensus-based iterative planning:
+
+```bash
+# Old
+plan this feature
+
+# New
+ralplan this feature
+# or use the slash command
+/oh-my-claudecode:ralplan "this feature"
+```
+
+`ralplan` runs Planner, Architect, and Critic in a loop until they reach consensus. It supports `--deliberate` for high-risk tasks.
+
+---
+
+## v3.0 — Package rename and auto-activation
+
+Version 3.0 rebranded the project and introduced automatic skill activation via magic keywords.
+
+### Package name
+
+The project was renamed to `oh-my-claudecode`. The npm package name `oh-my-claude-sisyphus` was kept unchanged for backward compatibility.
+
+```bash
+# Still the correct install command
+npm install -g oh-my-claude-sisyphus@latest
+```
+
+### Before and after
+
+<Tabs>
+  <Tab title="v2.x — explicit commands">
+    ```bash
+    /oh-my-claudecode:ralph "implement user authentication"
+    /oh-my-claudecode:ultrawork "refactor the API layer"
+    /oh-my-claudecode:planner "plan the new dashboard"
+    /oh-my-claudecode:deepsearch "find database schema files"
+    ```
+  </Tab>
+  <Tab title="v3.0 — auto-activation + keywords">
+    ```bash
+    "don't stop until user auth is done"   # auto-activates ralph
+    ultrawork: refactor the entire API     # keyword activates ultrawork
+    "plan the new dashboard"               # auto-activates planning
+    "find all database schema files"       # auto-activates search mode
+    ```
+  </Tab>
+</Tabs>
+
+All v2.x slash commands continue to work. Auto-activation is additive — you can still use explicit commands.
+
+### /omc-teams legacy skill
+
+The `/omc-teams` skill from v2.x continues to function but now routes internally to `omc team ...` syntax. No migration is required if you use the skill.
+
+### v2.x command compatibility table
+
+| v2.x command | v3.0 equivalent | Status |
+|-------------|----------------|--------|
+| `/oh-my-claudecode:ralph "task"` | Say "don't stop until done" or use `ralph` keyword | Works |
+| `/oh-my-claudecode:ultrawork "task"` | `ulw:` keyword or say "fast"/"parallel" | Works |
+| `/oh-my-claudecode:planner "task"` | `/oh-my-claudecode:plan "task"` (redirects) | Works |
+| `/oh-my-claudecode:deepsearch "query"` | Say "find" or "search" | Works |
+| `/oh-my-claudecode:cancel-ralph` | `/oh-my-claudecode:cancel` or say "stop" | Works |
+| `/oh-my-claudecode:omc-doctor` | Unchanged | Works |
+
+---
+
+## Preserving your CLAUDE.md during setup
+
+By default, `/omc-setup` does not overwrite an existing CLAUDE.md. This is **preserve mode** — it installs everything else (hooks, MCP servers, config) but leaves your customizations intact.
+
+To explicitly overwrite:
+
+```bash
+/oh-my-claudecode:omc-setup --overwrite
+```
+
+To apply setup to the current project only (without touching the global config):
+
+```bash
+/oh-my-claudecode:omc-setup --local
+```
+
+To apply globally for all Claude Code sessions:
+
+```bash
+/oh-my-claudecode:omc-setup --global
+```
+
+<Tip>
+Back up your CLAUDE.md before running `--overwrite` if you have project-specific agent instructions, custom memory directives, or tuned delegation rules you want to preserve.
+</Tip>
+
+---
+
+## Frequently asked questions
+
+<AccordionGroup>
+  <Accordion title="Do I have to update my keywords after upgrading?">
+    For minor version upgrades (within a major version), keywords are additive and backward compatible. Breaking keyword changes only happen across major versions and are documented in this guide.
+  </Accordion>
+
+  <Accordion title="How do I know what version I'm running?">
+    Run `/oh-my-claudecode:omc-doctor`. The output includes the installed plugin version and flags any mismatch between the installed hooks and the current plugin.
+  </Accordion>
+
+  <Accordion title="My scripts use the npm package name. Do I need to change them?">
+    No. The npm package name `oh-my-claude-sisyphus` is stable and will not change. Only the plugin name and slash command prefix use `oh-my-claudecode`.
+  </Accordion>
+
+  <Accordion title="What happened to analytics — omc cost and omc backfill?">
+    The `omc-analytics`, `omc cost`, `omc backfill`, and the `analytics` HUD preset from older docs are not part of the current release. The supported monitoring surfaces are the Agent Observatory (via HUD or API), Session Replay JSONL logs, and session-end summary JSON files. See the [performance monitoring](/reference/performance-monitoring) reference for details.
+  </Accordion>
+</AccordionGroup>

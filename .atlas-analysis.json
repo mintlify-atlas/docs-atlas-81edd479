@@ -1,0 +1,121 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "oh-my-claudecode",
+  "projectDescription": "A multi-agent orchestration layer for Claude Code that enables teams to run specialized AI agents in parallel with zero configuration.",
+  "theme": "aspen",
+  "primaryColor": "#DA7756",
+  "lightColor": "#F5E6DF",
+  "darkColor": "#1A1A2E",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Orchestration Modes",
+            "pages": [
+              "modes/team",
+              "modes/autopilot",
+              "modes/ultrawork",
+              "modes/ralph",
+              "modes/ccg"
+            ]
+          },
+          {
+            "group": "Agents & Skills",
+            "pages": [
+              "agents/overview",
+              "agents/catalog",
+              "skills/overview",
+              "skills/custom-skills"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/setup",
+              "configuration/model-routing",
+              "configuration/hooks",
+              "configuration/environment-variables"
+            ]
+          },
+          {
+            "group": "Utilities & Integrations",
+            "pages": [
+              "utilities/hud",
+              "utilities/notifications",
+              "utilities/openclaw",
+              "utilities/mcp-tools"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "reference/cli-commands",
+              "reference/magic-keywords",
+              "reference/slash-commands"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "reference/architecture",
+              "reference/performance-monitoring",
+              "reference/troubleshooting",
+              "reference/migration"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Team-first multi-agent orchestration with staged pipeline (team-plan → team-prd → team-exec → team-verify → team-fix)",
+    "19+ specialized agents organized into Build/Analysis, Review, Domain, and Coordination lanes",
+    "Magic keyword detection for zero-configuration activation (autopilot, ralph, ultrawork, etc.)",
+    "Smart model routing across Haiku/Sonnet/Opus tiers to optimize cost and quality",
+    "Custom skills system with auto-injection of reusable problem-solving patterns",
+    "Real-time HUD statusline showing orchestration metrics in Claude Code status bar",
+    "tmux CLI workers for spawning real Codex/Gemini/Claude processes in split panes",
+    "Persistent execution with ralph mode that loops until tasks are verified complete",
+    "Rate limit auto-resume daemon and session monitoring",
+    "Multi-provider notifications via Telegram, Discord, Slack, and OpenClaw gateway"
+  ],
+  "publicApiSurface": [
+    "omc team N:claude|codex|gemini \"<task>\"",
+    "omc ask claude|codex|gemini --prompt \"<prompt>\"",
+    "omc wait / omc wait --start / omc wait --stop",
+    "omc hud",
+    "omc config-stop-callback telegram|discord|slack",
+    "/oh-my-claudecode:omc-setup",
+    "/oh-my-claudecode:omc-doctor",
+    "/oh-my-claudecode:autopilot",
+    "/oh-my-claudecode:ralph",
+    "/oh-my-claudecode:team",
+    "/oh-my-claudecode:hud",
+    "autopilot (magic keyword)",
+    "ralph (magic keyword)",
+    "ultrawork / ulw (magic keyword)",
+    "ralplan (magic keyword)",
+    "deep-interview (magic keyword)",
+    "ccg (magic keyword)",
+    "createOmcSession(config)",
+    "loadConfig()",
+    "getAgentDefinitions()",
+    "detectMagicKeywords(input)",
+    "createBackgroundTaskManager()"
+  ]
+}

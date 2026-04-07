@@ -1,0 +1,147 @@
+---
+title: 'Notifications'
+description: 'Send stop-callback notifications to Telegram, Discord, or Slack when a Claude Code session completes.'
+---
+
+oh-my-claudecode can notify you the moment a session ends. Notifications are delivered via a **stop callback** — a hook that fires when Claude finishes responding — and can tag specific people or channels so the right person knows their task is done.
+
+## Supported providers
+
+<CardGroup cols={3}>
+  <Card title="Telegram" icon="telegram">
+    Notify a chat or group via a Telegram bot token.
+  </Card>
+  <Card title="Discord" icon="discord">
+    Post to a Discord channel via an incoming webhook URL.
+  </Card>
+  <Card title="Slack" icon="slack">
+    Post to a Slack channel via an incoming webhook URL.
+  </Card>
+</CardGroup>
+
+## Interactive setup
+
+The fastest way to configure any provider is the interactive wizard:
+
+```
+/oh-my-claudecode:configure-notifications
+```
+
+Follow the prompts to choose a provider and enter your credentials.
+
+## Manual setup
+
+### Telegram
+
+```bash
+omc config-stop-callback telegram \
+  --enable \
+  --token <bot_token> \
+  --chat <chat_id> \
+  --tag-list "@alice,bob"
+```
+
+| Flag | Description |
+|------|-------------|
+| `--token` | Telegram bot token from @BotFather |
+| `--chat` | Target chat ID (user, group, or channel) |
+| `--tag-list` | Comma-separated list of usernames to mention |
+
+### Discord
+
+```bash
+omc config-stop-callback discord \
+  --enable \
+  --webhook <webhook_url> \
+  --tag-list "@here,123456789012345678,role:987654321098765432"
+```
+
+| Flag | Description |
+|------|-------------|
+| `--webhook` | Discord incoming webhook URL |
+| `--tag-list` | Comma-separated mentions (see tag behavior below) |
+
+### Slack
+
+```bash
+omc config-stop-callback slack \
+  --enable \
+  --webhook <webhook_url> \
+  --tag-list "<!here>,<@U1234567890>"
+```
+
+| Flag | Description |
+|------|-------------|
+| `--webhook` | Slack incoming webhook URL |
+| `--tag-list` | Comma-separated mentions (see tag behavior below) |
+
+## Tag behavior
+
+Tags are appended to the notification message to mention individuals or groups. Each provider has its own mention syntax.
+
+<Tabs>
+  <Tab title="Telegram">
+    Tags without a leading `@` are prefixed automatically.
+
+    | Input | Sent as |
+    |-------|---------|
+    | `alice` | `@alice` |
+    | `@bob` | `@bob` |
+
+    Telegram mentions require the recipient to have a public username set.
+  </Tab>
+  <Tab title="Discord">
+    Supports special mentions, numeric user IDs, and role references.
+
+    | Format | Effect |
+    |--------|--------|
+    | `@here` | Notify online members in the channel |
+    | `@everyone` | Notify all members in the channel |
+    | `123456789012345678` | Mention a specific user by ID |
+    | `role:987654321098765432` | Mention a role by ID |
+  </Tab>
+  <Tab title="Slack">
+    Uses Slack's mrkdwn mention format.
+
+    | Format | Effect |
+    |--------|--------|
+    | `<@U1234567890>` | Mention a member by user ID |
+    | `<!channel>` | Notify all members of the channel |
+    | `<!here>` | Notify currently active members |
+    | `<!everyone>` | Notify all workspace members |
+    | `<!subteam^GROUP_ID>` | Mention a user group |
+  </Tab>
+</Tabs>
+
+<Note>
+`file` callbacks do not support tag options. Tags are silently ignored when using the `file` provider.
+</Note>
+
+## Incremental tag updates
+
+You can add or remove individual tags without rewriting the entire list.
+
+```bash
+# Add a single tag
+omc config-stop-callback telegram --add-tag charlie
+
+# Remove a specific tag
+omc config-stop-callback discord --remove-tag @here
+
+# Remove all tags
+omc config-stop-callback discord --clear-tags
+```
+
+These flags work for all three notification providers and can be combined with `--enable` or `--disable` in the same command.
+
+## File callbacks
+
+The `file` provider writes the session summary to a local file instead of sending a network request. Configure it the same way but omit the tag flags:
+
+```bash
+omc config-stop-callback file --enable --path /path/to/output.json
+```
+
+<Tip>
+File callbacks are useful for piping session data into your own tooling or logging pipeline without setting up a messaging integration.
+</Tip>

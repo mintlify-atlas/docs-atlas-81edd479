@@ -1,0 +1,153 @@
+---
+title: "Team mode"
+description: "The canonical multi-agent surface in OMC. Coordinates N agents through a staged pipeline with built-in task tracking, inter-agent messaging, and dependency management."
+---
+
+Team is the recommended orchestration surface starting in **v4.1.7**. It replaces the legacy `swarm` keyword, which has been removed.
+
+<Note>
+  Enable Claude Code native teams before using Team mode. Without this flag, OMC will warn you and fall back to non-team execution where possible.
+
+  ```json ~/.claude/settings.json
+  {
+    "env": {
+      "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+    }
+  }
+  ```
+</Note>
+
+## How to invoke
+
+<Tabs>
+  <Tab title="Slash command">
+    ```bash
+    /team N:agent-type "task description"
+    ```
+
+    ```bash
+    /team 3:executor "fix all TypeScript errors"
+    /team 5:executor "fix all TypeScript errors across the project"
+    /team 3:debugger "fix build errors in src/"
+    /team 4:designer "implement responsive layouts for all page components"
+    /team "refactor the auth module with security review"
+    /team ralph "build a complete REST API for user management"
+    ```
+  </Tab>
+  <Tab title="omc team CLI">
+    The `omc team` command spawns real tmux worker panes running the specified CLI:
+
+    ```bash
+    omc team N:worker-type "task description"
+    ```
+
+    ```bash
+    omc team 2:codex "review auth module for security issues"
+    omc team 2:gemini "redesign UI components for accessibility"
+    omc team 1:claude "implement the payment flow"
+    ```
+  </Tab>
+</Tabs>
+
+### Parameters
+
+| Parameter | Description |
+| --------- | ----------- |
+| `N` | Number of worker agents (1–20). Defaults to auto-sizing based on task decomposition. |
+| `agent-type` | Agent for the `team-exec` stage: `executor`, `debugger`, `designer`, `codex`, `gemini`. Defaults to stage-aware routing. |
+| `task` | High-level description to decompose and distribute. |
+| `ralph` | Optional modifier — wraps the pipeline in Ralph's persistence loop. |
+
+## Pipeline stages
+
+Team execution always follows this staged pipeline:
+
+```
+team-plan → team-prd → team-exec → team-verify → team-fix (loop)
+```
+
+<Steps>
+  <Step title="team-plan">
+    The lead uses `explore` (Haiku) and `planner` (Opus) to analyze the codebase and decompose the task into a dependency-ordered graph of subtasks. `analyst` and `architect` are added for unclear requirements or complex system boundaries.
+  </Step>
+  <Step title="team-prd">
+    Only entered when scope is ambiguous or acceptance criteria are missing. `analyst` (Opus) extracts requirements; `critic` (Opus) optionally challenges scope. Exit when criteria and boundaries are explicit.
+  </Step>
+  <Step title="team-exec">
+    Workers are spawned in parallel, each claiming pre-assigned subtasks. Workers report progress via `SendMessage` to the team lead. The lead monitors via `TaskList` polling and coordinates blockers.
+  </Step>
+  <Step title="team-verify">
+    `verifier` (Sonnet) checks all criteria. `security-reviewer` is added for auth/crypto changes; `code-reviewer` (Opus) is added for changes spanning more than 20 files. If verification passes, the pipeline is complete.
+  </Step>
+  <Step title="team-fix (loop)">
+    If verification found defects, `executor` or `debugger` applies fixes. Control returns to `team-exec` then `team-verify`. The loop is bounded by `max_fix_loops` (default: 3); exceeding it transitions to a terminal `failed` state.
+  </Step>
+</Steps>
+
+## Worker types
+
+<CardGroup cols={3}>
+  <Card title="codex" icon="code">
+    Codex CLI worker running in a dedicated tmux pane. Best for code review, security analysis, architecture validation, and refactoring. Requires `npm install -g @openai/codex`.
+  </Card>
+  <Card title="gemini" icon="sparkles">
+    Gemini CLI worker with 1M token context. Best for UI/UX design, documentation, large-context tasks. Requires `npm install -g @google/gemini-cli`.
+  </Card>
+  <Card title="claude" icon="robot">
+    Standard Claude CLI worker in tmux. Best for general implementation tasks via `omc team N:claude`. Inherits the user's configured model.
+  </Card>
+</CardGroup>
+
+| Surface | Workers | Best for |
+| ------- | ------- | -------- |
+| `omc team N:codex "..."` | N Codex CLI panes | Code review, security analysis, architecture |
+| `omc team N:gemini "..."` | N Gemini CLI panes | UI/UX design, docs, large-context tasks |
+| `omc team N:claude "..."` | N Claude CLI panes | General tasks via Claude CLI in tmux |
+| `/ccg` | `/ask codex` + `/ask gemini` | Tri-model advisor synthesis |
+
+<Note>
+  CLI workers (codex, gemini, claude via `omc team`) are one-shot autonomous jobs. They have full filesystem access but cannot participate in team messaging (no `TaskList`/`SendMessage`). The lead manages their lifecycle: writes prompt file, spawns worker, reads output file, marks task complete.
+</Note>
+
+## Managing teams
+
+```bash
+# Check status of a running team
+omc team status auth-review
+
+# Shut down a team gracefully
+omc team shutdown auth-review
+
+# Cancel from within Claude Code
+/oh-my-claudecode:cancel
+```
+
+## Example
+
+Review the auth module with two Codex workers:
+
+```bash
+omc team 2:codex "review auth module for security issues"
+```
+
+Run a full staged pipeline with three executor workers:
+
+```bash
+/team 3:executor "fix all TypeScript errors"
+```
+
+## Fallback behavior
+
+When `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` is not set to `"1"`, OMC emits a warning and falls back to non-team execution. The task still runs, but without the staged pipeline, inter-agent messaging, or task dependency management.
+
+## State and handoffs
+
+Each stage writes a handoff document to `.omc/handoffs/<stage-name>.md` before transitioning. Handoffs capture decisions made, alternatives rejected, risks identified, and files modified. The next stage's agents receive this context in their spawn prompts.
+
+State is persisted in `.omc/state/` so the pipeline can resume if the lead crashes mid-run:
+
+```
+state_read(mode="team")  # returns current_phase, team_name, fix_loop_count, ...
+```
+
+Terminal states are `complete`, `failed`, and `cancelled`.

@@ -1,0 +1,172 @@
+---
+title: 'Model routing'
+description: 'How OMC assigns AI models to agents by task complexity, and how to override the defaults.'
+---
+
+OMC assigns agents to one of three model tiers based on task complexity. Heavier tasks use more capable (and more expensive) models; lightweight tasks use faster, cheaper ones. You can override any assignment in `config.jsonc`.
+
+## Model tiers
+
+| Tier | Default model | Characteristics |
+|------|---------------|-----------------|
+| `LOW` | haiku | Fast, low cost. Best for lookups, search, and simple tasks. |
+| `MEDIUM` | sonnet | Balanced. Handles standard implementation, debugging, and general tasks. |
+| `HIGH` | opus | Highest capability. Best for architecture, deep analysis, and complex planning. |
+
+<Tip>
+Using haiku for agents that perform repetitive or search-heavy tasks (like `explore` and `writer`) saves 30–50% on token costs compared to running everything on sonnet.
+</Tip>
+
+## Default agent–model mapping
+
+All 19 primary agents ship with a default tier assignment:
+
+| Agent | Default model | Role |
+|-------|---------------|------|
+| `explore` | haiku | Codebase discovery and file search |
+| `writer` | haiku | Documentation writing |
+| `executor` | sonnet | Code implementation |
+| `debugger` | sonnet | Build and runtime debugging |
+| `designer` | sonnet | UI/UX design |
+| `verifier` | sonnet | Completion verification |
+| `tracer` | sonnet | Evidence-driven causal tracing |
+| `security-reviewer` | sonnet | Security vulnerabilities and trust boundaries |
+| `test-engineer` | sonnet | Test strategy and coverage |
+| `qa-tester` | sonnet | Interactive CLI and service runtime validation |
+| `scientist` | sonnet | Data and statistical analysis |
+| `git-master` | sonnet | Git operations and history management |
+| `document-specialist` | sonnet | External documentation and API reference lookup |
+| `architect` | opus | System design |
+| `planner` | opus | Strategic planning |
+| `critic` | opus | Plan review and challenge |
+| `analyst` | opus | Requirements analysis |
+| `code-reviewer` | opus | Comprehensive code review |
+| `code-simplifier` | opus | Code clarity and simplification |
+
+## Overriding per-agent model
+
+Set the `agents` key in `config.jsonc` to override any agent's model. You can use `"haiku"`, `"sonnet"`, or `"opus"` as shorthand:
+
+```jsonc
+{
+  "agents": {
+    // Upgrade explore for complex repository-wide search
+    "explore": { "model": "sonnet" },
+
+    // Use opus for implementation on a critical project
+    "executor": { "model": "opus" },
+
+    // Save cost on documentation tasks
+    "writer": { "model": "haiku" }
+  }
+}
+```
+
+<Note>
+Model shorthand values (`haiku`, `sonnet`, `opus`) map to the provider's current recommended versions. To pin a specific version, set `OMC_MODEL_MEDIUM` or another provider env var directly.
+</Note>
+
+## Routing configuration
+
+The `routing` section controls global model routing behavior:
+
+```jsonc
+{
+  "routing": {
+    // Enable or disable smart tier routing
+    "enabled": true,
+
+    // Default tier when no explicit assignment exists
+    "defaultTier": "MEDIUM",
+
+    // Force all agents to inherit the parent session's model.
+    // Automatically activated when using CC Switch, Bedrock, or Vertex AI.
+    "forceInherit": false
+  }
+}
+```
+
+### `forceInherit` for alternative providers
+
+When running OMC through AWS Bedrock, Google Vertex AI, or a CC Switch profile, the model string is often a provider-specific ARN or deployment name. In these cases, `forceInherit: true` tells all agents to use the same model as the parent session rather than trying to resolve a tier name:
+
+```jsonc
+{
+  "routing": {
+    "enabled": true,
+    "forceInherit": true
+  }
+}
+```
+
+You can also set this at runtime with the `OMC_MODEL_MEDIUM` environment variable (see [Environment variables](/configuration/environment-variables)).
+
+## Smart routing examples
+
+<Tabs>
+  <Tab title="Cost-optimized">
+    Use haiku for all search and documentation tasks. Reserve sonnet and opus for implementation and review.
+
+    ```jsonc
+    {
+      "agents": {
+        "explore": { "model": "haiku" },
+        "writer": { "model": "haiku" },
+        "document-specialist": { "model": "haiku" },
+        "executor": { "model": "sonnet" },
+        "debugger": { "model": "sonnet" },
+        "architect": { "model": "opus" },
+        "code-reviewer": { "model": "opus" }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Quality-maximized">
+    Upgrade the critical path agents to opus for a high-stakes project.
+
+    ```jsonc
+    {
+      "agents": {
+        "executor": { "model": "opus" },
+        "architect": { "model": "opus" },
+        "planner": { "model": "opus" },
+        "analyst": { "model": "opus" },
+        "critic": { "model": "opus" }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="Bedrock / Vertex">
+    Use `forceInherit` so all agents use the provider-configured model.
+
+    ```jsonc
+    {
+      "routing": {
+        "enabled": true,
+        "forceInherit": true
+      }
+    }
+    ```
+
+    Then set your provider model via environment variable:
+
+    ```bash
+    export OMC_MODEL_MEDIUM="us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    ```
+  </Tab>
+</Tabs>
+
+## Tiered agent variants
+
+Some agents ship with explicit tier variants that you can call directly. These are useful when you want to lock in a tier at call time rather than relying on config:
+
+| Domain | LOW (haiku) | MEDIUM (sonnet) | HIGH (opus) |
+|--------|-------------|-----------------|-------------|
+| Analysis | `architect-low` | — | `architect` |
+| Execution | `executor-low` | `executor` | `executor-high` |
+| Search | `explore` | — | `explore-high` |
+| Frontend | `designer-low` | `designer` | `designer-high` |
+| Security | `security-reviewer-low` | — | `security-reviewer` |
+| Data science | — | `scientist` | `scientist-high` |
+
+Always prefix with `oh-my-claudecode:` when invoking via the Task tool (e.g., `oh-my-claudecode:executor-high`).

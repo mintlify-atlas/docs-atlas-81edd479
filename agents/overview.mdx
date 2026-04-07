@@ -1,0 +1,170 @@
+---
+title: "Agents overview"
+description: "Specialized AI processes that handle distinct phases of development work. OMC provides 29 agents organized into 4 lanes, each running on the model tier best suited to its task."
+---
+
+Agents are focused subprocesses delegated work through the Task tool. Rather than having one general-purpose model handle everything, OMC routes each phase of a task to the specialist best equipped for it. An agent that maps the codebase runs on Haiku (fast and cheap). One that designs architecture runs on Opus (highest reasoning). The result is higher quality at lower cost.
+
+## How agents are invoked
+
+Agents are referenced with the `oh-my-claudecode:` prefix and called via the Task tool:
+
+```typescript
+Task(
+  subagent_type="oh-my-claudecode:executor",
+  model="sonnet",
+  prompt="Implement the password reset flow..."
+)
+```
+
+You can also invoke agents directly using slash commands:
+
+```bash
+/prompts:architect "review the auth module"
+/prompts:explorer "find all files importing utils"
+```
+
+OMC selects and delegates to agents automatically based on task type. You rarely need to invoke them directly unless you want to target a specific specialist.
+
+## The 4 agent lanes
+
+<AccordionGroup>
+  <Accordion title="Build/Analysis lane">
+    Covers the full development lifecycle from initial exploration through verified completion.
+
+    | Agent | Default model | Role |
+    | ----- | ------------- | ---- |
+    | `explore` | Haiku | Codebase discovery, file and symbol mapping |
+    | `analyst` | Opus | Requirements analysis, hidden constraint discovery |
+    | `planner` | Opus | Task sequencing, execution plan creation |
+    | `architect` | Opus | System design, interface definition, trade-off analysis |
+    | `debugger` | Sonnet | Root-cause analysis, build error resolution |
+    | `executor` | Sonnet | Code implementation, refactoring |
+    | `verifier` | Sonnet | Completion verification, test adequacy confirmation |
+    | `tracer` | Sonnet | Evidence-driven causal tracing, competing hypothesis analysis |
+  </Accordion>
+
+  <Accordion title="Review lane">
+    Quality gates applied before handoff. Catches correctness and security issues.
+
+    | Agent | Default model | Role |
+    | ----- | ------------- | ---- |
+    | `security-reviewer` | Sonnet | Security vulnerabilities, trust boundaries, authn/authz review |
+    | `code-reviewer` | Opus | Comprehensive code review, API contracts, backward compatibility |
+  </Accordion>
+
+  <Accordion title="Domain lane">
+    Specialists called in when a task requires domain expertise beyond the core build cycle.
+
+    | Agent | Default model | Role |
+    | ----- | ------------- | ---- |
+    | `test-engineer` | Sonnet | Test strategy, coverage, flaky-test hardening |
+    | `designer` | Sonnet | UI/UX architecture, interaction design |
+    | `writer` | Haiku | Documentation, migration notes |
+    | `qa-tester` | Sonnet | Interactive CLI/service runtime validation via tmux |
+    | `scientist` | Sonnet | Data analysis, statistical research |
+    | `git-master` | Sonnet | Git operations, commits, rebase, history management |
+    | `document-specialist` | Sonnet | External documentation, API/SDK reference lookup |
+    | `vision` | Sonnet | Image, screenshot, and diagram analysis |
+    | `code-simplifier` | Opus | Code clarity, simplification, maintainability improvement |
+  </Accordion>
+
+  <Accordion title="Coordination lane">
+    Challenges plans and designs made by other agents. A plan passes only when no gaps remain.
+
+    | Agent | Default model | Role |
+    | ----- | ------------- | ---- |
+    | `critic` | Opus | Gap analysis of plans and designs, multi-angle review |
+  </Accordion>
+</AccordionGroup>
+
+## Tiered variants
+
+Several agents have LOW and HIGH variants that let you pin the model tier explicitly rather than relying on automatic routing:
+
+| Base agent | LOW (Haiku) | HIGH (Opus) |
+| ---------- | ----------- | ----------- |
+| `executor` | `executor-low` | `executor-high` |
+| `architect` | `architect-low` | — (default is already Opus) |
+| `architect-medium` | — | — |
+| `explore` | — (default is already Haiku) | `explore-high` |
+| `designer` | `designer-low` | `designer-high` |
+| `security-reviewer` | `security-reviewer-low` | — (default is Opus) |
+| `scientist` | — | `scientist-high` |
+
+Use `executor-low` for trivial single-line fixes to minimize cost. Use `explore-high` for large codebases where Haiku misses complex symbol relationships.
+
+## Model routing
+
+OMC maps agents to three model tiers based on the cognitive load their role demands:
+
+| Tier | Model | Agents |
+| ---- | ----- | ------ |
+| Low | Haiku | `explore`, `writer`, `executor-low`, `architect-low`, `designer-low`, `security-reviewer-low` |
+| Medium | Sonnet | `executor`, `debugger`, `test-engineer`, `designer`, `qa-tester`, `scientist`, `git-master`, `document-specialist`, `verifier`, `tracer`, `vision` |
+| High | Opus | `architect`, `analyst`, `planner`, `critic`, `code-reviewer`, `code-simplifier`, `security-reviewer`, `executor-high`, `explore-high`, `designer-high`, `scientist-high` |
+
+<Tip>
+  Model tier is a default, not a constraint. You can also override it per-call: `Task(subagent_type="oh-my-claudecode:executor", model="opus", ...)`.
+</Tip>
+
+## Typical agent workflow
+
+For most feature work, agents run in this sequence:
+
+```
+explore → analyst → planner → critic → executor → verifier
+(discover)  (analyze)  (sequence)  (review)   (implement)  (confirm)
+```
+
+1. `explore` maps the codebase to understand what exists
+2. `analyst` identifies requirements and hidden constraints
+3. `planner` sequences tasks into an execution plan
+4. `critic` reviews the plan for gaps before any code is written
+5. `executor` implements the changes
+6. `verifier` confirms all criteria are met with fresh evidence
+
+Not every task needs every agent. Simple bug fixes may go straight to `debugger` then `verifier`. OMC selects the minimal effective path.
+
+## When to delegate vs. handle directly
+
+**Delegate to agents when:**
+
+- Multiple files need to change
+- Refactoring is required
+- Debugging or root-cause analysis is needed
+- Code review or security review is needed
+- Planning or research is required
+
+**Handle directly when:**
+
+- Simple file lookups
+- Straightforward question answering
+- Single-command sequential operations
+
+## Agent role boundaries
+
+Each agent operates within a defined scope. Understanding these boundaries prevents agents from being misused:
+
+| Agent | Does | Does not |
+| ----- | ---- | -------- |
+| `architect` | Code analysis, debugging, verification | Requirements gathering, planning |
+| `analyst` | Find requirements gaps | Code analysis, planning |
+| `planner` | Create task plans | Requirements analysis, plan review |
+| `critic` | Review plan quality | Requirements analysis, code analysis |
+
+## Agent selection guide
+
+| Task type | Recommended agent | Model |
+| --------- | ----------------- | ----- |
+| Quick code lookup | `explore` | Haiku |
+| Feature implementation | `executor` | Sonnet |
+| Complex refactoring | `executor` (model=opus) | Opus |
+| Simple bug fix | `debugger` | Sonnet |
+| Complex debugging | `architect` | Opus |
+| UI component | `designer` | Sonnet |
+| Documentation | `writer` | Haiku |
+| Test strategy | `test-engineer` | Sonnet |
+| Security review | `security-reviewer` | Sonnet |
+| Code review | `code-reviewer` | Opus |
+| Data analysis | `scientist` | Sonnet |

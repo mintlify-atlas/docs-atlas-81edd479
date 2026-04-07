@@ -1,0 +1,269 @@
+---
+title: "Skills overview"
+description: "Behavior injections that modify how the orchestrator operates. Skills add capabilities on top of existing agents without swapping the underlying model."
+---
+
+Skills are loaded behavior sets that change what the orchestrator does and how. When a skill is active, it does not replace agents — it changes the rules that govern how work is delegated, sequenced, verified, and repeated. OMC provides 32 skills total (31 canonical + 1 deprecated alias `psm`).
+
+## The 3-layer composition model
+
+Skills compose in three layers. The formula for any active skill set is:
+
+```
+[Execution Skill] + [0-N Enhancements] + [Optional Guarantee]
+```
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  GUARANTEE LAYER (optional)                                  │
+│  ralph: "Cannot stop until verified done"                   │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  ENHANCEMENT LAYER (0-N skills)                              │
+│  ultrawork (parallel) | git-master (commits)                │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│  EXECUTION LAYER (primary skill)                             │
+│  default (build) | orchestrate (coordinate) | planner (plan) │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Example:** The prompt `ultrawork: refactor API with proper commits` activates three skills simultaneously:
+
+- `ultrawork` (enhancement) — parallel agent execution
+- `default` (execution) — standard build workflow
+- `git-master` (enhancement) — atomic commits after changes
+
+## How to invoke skills
+
+**Magic keywords** — include a trigger word anywhere in your prompt:
+
+```
+autopilot build me a REST API with authentication
+ralph: refactor the auth module
+ultrawork implement OAuth
+```
+
+**Slash commands** — explicit invocation by name:
+
+```bash
+/oh-my-claudecode:autopilot build me a todo app
+/oh-my-claudecode:ralph refactor the auth module
+/oh-my-claudecode:team 3:executor "implement fullstack app"
+```
+
+**Skills browser** — interactive selection:
+
+```bash
+/skills
+```
+
+## Core workflow skills
+
+<AccordionGroup>
+  <Accordion title="autopilot">
+    Full autonomous 5-stage pipeline from idea to working code.
+
+    **Triggers:** `autopilot`, `build me`, `I want a`, `handle it all`, `end to end`, `e2e this`
+
+    ```bash
+    autopilot build me a REST API with authentication
+    /oh-my-claudecode:autopilot build a task management app
+    ```
+
+    Stages: `expansion → planning → execution → qa → validation → complete`
+
+    State is persisted in `.omc/state/autopilot-state.json`. If Claude crashes mid-run, autopilot resumes from the last completed stage.
+  </Accordion>
+
+  <Accordion title="ralph">
+    Persistence loop that does not stop until work is verified complete. The `verifier` agent confirms every acceptance criterion before the loop exits. Includes ultrawork's parallel execution automatically.
+
+    **Triggers:** `ralph`, `don't stop`, `must complete`, `until done`
+
+    ```bash
+    ralph: refactor the authentication module
+    /oh-my-claudecode:ralph implement the payment service
+    ```
+
+    Ralph enforces a planning gate: implementation cannot begin until `.omc/plans/prd-*.md` and `.omc/plans/test-spec-*.md` exist. Use `ralplan` before ralph on high-stakes tasks.
+
+    See [Ralph mode](/modes/ralph) for the full execution loop and flags.
+  </Accordion>
+
+  <Accordion title="ultrawork">
+    Maximum parallelism — launches multiple agents simultaneously on independent subtasks.
+
+    **Triggers:** `ultrawork`, `ulw`, `uw`
+
+    ```bash
+    ultrawork implement user authentication with OAuth
+    /oh-my-claudecode:ultrawork fix all TypeScript errors
+    ```
+
+    Independent tasks fire simultaneously. Long operations (builds, installs, test suites) run in the background with `run_in_background: true`.
+  </Accordion>
+
+  <Accordion title="team">
+    Coordinates N Claude agents through a staged pipeline with built-in task tracking and dependency management.
+
+    ```bash
+    /oh-my-claudecode:team 3:executor "implement fullstack todo app"
+    ```
+
+    Pipeline: `team-plan → team-prd → team-exec → team-verify → team-fix (loop)`
+
+    See [Team mode](/modes/team) for the full pipeline documentation.
+  </Accordion>
+
+  <Accordion title="ralplan">
+    Iterative planning: `planner`, `architect`, and `critic` loop until they reach consensus on a plan. Produces `.omc/plans/prd-*.md` and `.omc/plans/test-spec-*.md` artifacts that unlock ralph's implementation phase.
+
+    **Triggers:** `ralplan`
+
+    ```bash
+    ralplan this feature
+    /oh-my-claudecode:ralplan design the notification system
+    /oh-my-claudecode:ralplan --deliberate migrate the database schema
+    ```
+
+    Use `--deliberate` for high-risk tasks that require structured deliberation before consensus is reached.
+  </Accordion>
+
+  <Accordion title="deep-interview">
+    Socratic deep interview with ambiguity gating. Uses weighted dimensions to measure clarity across your idea before any code is written. Execution does not begin until clarity meets the required threshold.
+
+    **Triggers:** `deep interview`, `ouroboros`
+
+    ```bash
+    /oh-my-claudecode:deep-interview "I want to build a task management app"
+    deep interview: vague idea about notifications
+    ```
+
+    Best used when requirements are unclear, assumptions are unstated, or you want to micromanage the design before handing off to autopilot.
+  </Accordion>
+
+  <Accordion title="ultraqa">
+    Autonomous QA cycle: test, verify, fix, repeat until the stated goal is met.
+
+    ```bash
+    /oh-my-claudecode:ultraqa "all integration tests pass with no flaky tests"
+    ```
+  </Accordion>
+
+  <Accordion title="ai-slop-cleaner">
+    Regression-safe cleanup workflow for AI-generated patterns: duplicate code, dead code, needless abstractions, and boundary violations. Runs separate writer and reviewer passes.
+
+    **Triggers:** `deslop`, `anti-slop`
+
+    ```bash
+    /oh-my-claudecode:ai-slop-cleaner src/api/
+    deslop the auth module
+    ```
+
+    Use `--review` for a reviewer-only pass without making changes.
+  </Accordion>
+
+  <Accordion title="visual-verdict">
+    Structured visual QA verdict for screenshot and reference comparisons. Run every iteration when working on UI to gate the next edit.
+
+    ```bash
+    /oh-my-claudecode:visual-verdict
+    ```
+
+    Persists verdict JSON in `.omc/state/{scope}/ralph-progress.json` with numeric score, pass/fail threshold, and qualitative feedback.
+  </Accordion>
+
+  <Accordion title="web-clone">
+    URL-driven website cloning pipeline with visual and functional verification.
+
+    **Triggers:** `web-clone`, `clone site`, `clone website`, `copy webpage`
+
+    ```bash
+    /oh-my-claudecode:web-clone https://example.com
+    ```
+  </Accordion>
+
+  <Accordion title="cancel">
+    Unified cancellation for all active execution modes. Clears state files and stops active loops immediately.
+
+    **Triggers:** `cancelomc`, `stopomc`
+
+    ```bash
+    /oh-my-claudecode:cancel
+    stopomc
+    ```
+  </Accordion>
+
+  <Accordion title="omc-plan">
+    Planning workflow with optional consensus structured deliberation (RALPLAN-DR). Safe alias: `/plan`.
+
+    ```bash
+    /oh-my-claudecode:omc-plan design the caching layer
+    /oh-my-claudecode:ralplan --deliberate migrate the auth system
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Agent shortcut skills
+
+These skills map directly to a specialist agent without launching a full workflow:
+
+| Skill | Routes to | Use for |
+| ----- | --------- | ------- |
+| `analyze` | `debugger` | Investigation and root-cause analysis |
+| `deepsearch` | `explore` | Thorough codebase search |
+| `tdd` | `test-engineer` | Test-driven development workflow |
+| `build-fix` | `debugger` | Build error resolution |
+| `code-review` | `code-reviewer` | Comprehensive code review |
+| `security-review` | `security-reviewer` | Security audit |
+| `frontend-ui-ux` | `designer` | UI component and styling work |
+| `git-master` | `git-master` | Git commit and history management |
+
+**Triggers:**
+
+```
+deepsearch for auth middleware
+code review the payment module
+tdd: implement password validation
+security review the OAuth callback
+```
+
+## Utility skills
+
+| Skill | Description | Command |
+| ----- | ----------- | ------- |
+| `note` | Save notes for session persistence | `/oh-my-claudecode:note` |
+| `omc-doctor` | Diagnose and fix installation issues | `/oh-my-claudecode:omc-doctor` |
+| `help` | Usage guidance | `/oh-my-claudecode:help` |
+| `trace` | Evidence-driven tracing lane with parallel tracer hypotheses | `/oh-my-claudecode:trace` |
+| `skill` | Manage local skills (list/add/remove/search/edit) | `/oh-my-claudecode:skill` |
+| `learner` | Extract reusable skill from session with quality gates | `/oh-my-claudecode:learner` |
+| `skillify` | Extract patterns from the current session into a skill file | `/oh-my-claudecode:skillify` |
+| `remember` | Save critical information with `<remember>` tags | `/oh-my-claudecode:remember` |
+
+## Magic keyword reference
+
+| Keyword | Skill activated |
+| ------- | --------------- |
+| `ultrawork`, `ulw`, `uw` | `ultrawork` |
+| `autopilot`, `build me`, `I want a`, `handle it all`, `end to end`, `e2e this` | `autopilot` |
+| `ralph`, `don't stop`, `must complete`, `until done` | `ralph` |
+| `ralplan`, `consensus plan` | `ralplan` |
+| `deep interview`, `ouroboros` | `deep-interview` |
+| `code review`, `review code` | `code-review` |
+| `security review`, `review security` | `security-review` |
+| `deepsearch`, `search the codebase`, `find in codebase` | `deepsearch` |
+| `deepanalyze`, `deep-analyze` | deep analysis mode |
+| `ultrathink`, `think hard`, `think deeply` | deep reasoning mode |
+| `tdd`, `test first`, `red green` | `tdd` |
+| `deslop`, `anti-slop` | `ai-slop-cleaner` |
+| `cancelomc`, `stopomc` | `cancel` |
+
+<Note>
+  The `autopilot`, `ralph`, and `ccg` triggers are processed by the `keyword-detector` hook and cannot be changed through `config.jsonc`. The `ultrawork`, `deepsearch`, `deepanalyze`, and `ultrathink` triggers are configurable via the `magicKeywords` field in `config.jsonc`.
+</Note>

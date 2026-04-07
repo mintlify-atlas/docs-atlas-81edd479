@@ -1,0 +1,116 @@
+---
+title: "CCG"
+description: "Claude-Codex-Gemini tri-model advisor synthesis. Routes via /ask codex and /ask gemini in parallel, then Claude synthesizes both outputs into one answer."
+---
+
+CCG (Claude-Codex-Gemini) fans out your request to Codex and Gemini simultaneously as advisors, then Claude synthesizes both outputs into a single unified answer. It is designed for situations where you need backend/analysis and frontend/design perspectives on the same task.
+
+## How to invoke
+
+```bash
+/ccg Review this PR — architecture (Codex) and UI components (Gemini)
+/oh-my-claudecode:ccg Review this PR - architecture/security via Codex and UX/readability via Gemini
+```
+
+## How it works
+
+<Steps>
+  <Step title="Decompose the request">
+    Claude splits your request into two advisor prompts:
+
+    - **Codex prompt** — architecture, correctness, backend, risks, test strategy
+    - **Gemini prompt** — UX/content clarity, alternatives, edge-case usability, docs polish
+    - **Synthesis plan** — how to reconcile conflicts between the two perspectives
+  </Step>
+  <Step title="Invoke both advisors in parallel">
+    Claude runs both CLI tools:
+
+    ```bash
+    omc ask codex "<codex prompt>"
+    omc ask gemini "<gemini prompt>"
+    ```
+
+    Artifacts are written under `.omc/artifacts/ask/`.
+  </Step>
+  <Step title="Collect artifacts">
+    Claude reads the latest outputs:
+
+    ```
+    .omc/artifacts/ask/codex-*.md
+    .omc/artifacts/ask/gemini-*.md
+    ```
+  </Step>
+  <Step title="Synthesize">
+    Claude returns one unified answer containing:
+
+    - Agreed recommendations
+    - Conflicting recommendations (explicitly called out)
+    - Chosen final direction with rationale
+    - Action checklist
+  </Step>
+</Steps>
+
+## Requirements
+
+CCG requires both external CLIs installed:
+
+```bash
+npm install -g @openai/codex
+npm install -g @google/gemini-cli
+```
+
+The `omc ask` command must also be available. Run `/omc-setup` if it is not.
+
+<Warning>
+  If either CLI is unavailable, CCG continues with whichever provider is available and notes the missing perspective. If both are unavailable, CCG falls back to a Claude-only answer and states that external advisors were unavailable.
+</Warning>
+
+## When to use CCG
+
+CCG is the right choice when a single task genuinely spans both backend and frontend concerns:
+
+- Code review needing both architecture analysis (Codex) and UI/UX assessment (Gemini)
+- Feature design needing backend risk analysis and frontend usability review
+- PR review where correctness and readability both matter
+
+## CCG vs `omc team N:codex`
+
+| | `/ccg` | `omc team N:codex` |
+| --- | ------ | ------------------ |
+| **Workers** | `/ask codex` + `/ask gemini` (advisor mode) | N Codex CLI panes (autonomous executor mode) |
+| **Output** | Synthesized advisor report | Code changes written to disk |
+| **Session** | Single-shot, no team state | tmux panes, team state tracked |
+| **Use for** | Perspective synthesis, reviews, planning | Autonomous code changes, refactors |
+
+Use `/ccg` when you want advisor-style parallel input without launching a team runtime. Use `omc team N:codex` when you need Codex to autonomously make changes to the codebase.
+
+## Example
+
+Review a PR from two perspectives:
+
+```bash
+/ccg Review this PR — architecture (Codex) and UI components (Gemini)
+```
+
+Get a balanced view on a proposed API design:
+
+```bash
+/ccg Should we use REST or GraphQL for the new search endpoint?
+```
+
+## Artifacts
+
+Each advisor run saves a markdown artifact under `.omc/artifacts/ask/`:
+
+```bash
+omc ask codex "<prompt>"   # → .omc/artifacts/ask/codex-<timestamp>.md
+omc ask gemini "<prompt>"  # → .omc/artifacts/ask/gemini-<timestamp>.md
+```
+
+You can also invoke the providers individually using the `omc ask` command:
+
+```bash
+omc ask codex --prompt "identify architecture risks"
+omc ask gemini --prompt "propose UI polish ideas"
+omc ask claude "review this migration plan"
+```

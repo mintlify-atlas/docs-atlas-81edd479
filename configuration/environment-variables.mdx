@@ -1,0 +1,183 @@
+---
+title: 'Environment variables'
+description: 'Environment variables for controlling OMC hooks, model routing, OpenClaw integration, and the omc ask command.'
+---
+
+Environment variables are the highest-priority configuration layer in OMC. They override both user config (`~/.config/claude-omc/config.jsonc`) and project config (`.claude/omc.jsonc`). Set them in your shell profile, `.env` file, or CI environment.
+
+## Hook control
+
+<ParamField path="env.DISABLE_OMC" type="string">
+  Disable all OMC hooks. Set to any non-empty value (`1`, `true`, etc.) to bypass the entire hook system. Claude Code runs as if OMC is not installed.
+
+  ```bash
+  export DISABLE_OMC=1
+  ```
+
+  Use this when troubleshooting hook conflicts or when running Claude Code in a context where OMC intervention is not wanted. `DISABLE_OMC=1` takes precedence over `OMC_SKIP_HOOKS`.
+</ParamField>
+
+<ParamField path="env.OMC_SKIP_HOOKS" type="string">
+  Comma-separated list of hook names to skip. Other hooks remain active.
+
+  ```bash
+  export OMC_SKIP_HOOKS="keyword-detector,notepad"
+  ```
+
+  Available hook names: `keyword-detector`, `persistent-mode`, `notepad`, `project-memory`, `pre-compact`, `permission-handler`, `subagent-tracker`, `code-simplifier`.
+</ParamField>
+
+## Model routing
+
+<ParamField path="env.OMC_MODEL_MEDIUM" type="string">
+  Override the MEDIUM tier model for all agents assigned to the sonnet tier. Useful when running OMC on Bedrock or Vertex AI where model strings are provider-specific ARNs or deployment names.
+
+  ```bash
+  # Bedrock cross-region inference profile
+  export OMC_MODEL_MEDIUM="us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+
+  # Standard model alias
+  export OMC_MODEL_MEDIUM="claude-sonnet-4-6-override"
+  ```
+
+  This variable is checked as part of the model resolution precedence chain:
+
+  1. Explicit `--model` in worker launch args
+  2. `ANTHROPIC_MODEL` / `CLAUDE_MODEL`
+  3. Provider tier env vars (e.g., `CLAUDE_CODE_BEDROCK_SONNET_MODEL`)
+  4. `OMC_MODEL_MEDIUM`
+  5. Claude Code default
+</ParamField>
+
+<ParamField path="env.ANTHROPIC_MODEL" type="string">
+  Set the Anthropic provider model directly. Takes precedence over `OMC_MODEL_MEDIUM`.
+
+  ```bash
+  export ANTHROPIC_MODEL="claude-sonnet-4-6"
+  ```
+</ParamField>
+
+<ParamField path="env.CLAUDE_MODEL" type="string">
+  Alias for `ANTHROPIC_MODEL`. Both variables are supported; `ANTHROPIC_MODEL` takes precedence if both are set.
+
+  ```bash
+  export CLAUDE_MODEL="claude-sonnet-4-6"
+  ```
+</ParamField>
+
+## OpenClaw integration
+
+OpenClaw is an external integration layer that allows OMC to send and receive messages via an HTTP endpoint. It is disabled by default.
+
+<ParamField path="env.OMC_OPENCLAW" type="string">
+  Enable OpenClaw integration. Must be set to exactly `"1"` to activate. Any other value (including `"true"`) leaves OpenClaw disabled.
+
+  ```bash
+  export OMC_OPENCLAW=1
+  ```
+
+  When enabled, OMC calls the OpenClaw wake endpoint at session end and passes reply routing metadata from the `OPENCLAW_REPLY_*` variables.
+</ParamField>
+
+<ParamField path="env.OMC_OPENCLAW_DEBUG" type="string">
+  Enable verbose debug logging for OpenClaw. Set to `"1"` to print request and response details to stderr.
+
+  ```bash
+  export OMC_OPENCLAW_DEBUG=1
+  ```
+
+  Use this when troubleshooting connectivity issues with the OpenClaw endpoint. Debug output appears in the Claude Code terminal, not in the session.
+</ParamField>
+
+### OpenClaw reply routing
+
+These variables control where OpenClaw delivers its reply after processing a session-end event. They are only used when `OMC_OPENCLAW=1`.
+
+<ParamField path="env.OPENCLAW_REPLY_CHANNEL" type="string">
+  The channel name to route the OpenClaw reply to (e.g., `#general`, `#alerts`).
+
+  ```bash
+  export OPENCLAW_REPLY_CHANNEL="#general"
+  ```
+
+  If both this env var and a value from the OpenClaw context payload are present, the context payload takes precedence.
+</ParamField>
+
+<ParamField path="env.OPENCLAW_REPLY_TARGET" type="string">
+  The target recipient for the OpenClaw reply. Typically a user mention or bot identifier (e.g., `@bot`, `@alice`).
+
+  ```bash
+  export OPENCLAW_REPLY_TARGET="@bot"
+  ```
+</ParamField>
+
+<ParamField path="env.OPENCLAW_REPLY_THREAD" type="string">
+  The thread ID to post the OpenClaw reply into. Use this when the originating request came from a specific thread that should receive the response.
+
+  ```bash
+  export OPENCLAW_REPLY_THREAD="thread-123"
+  ```
+</ParamField>
+
+## omc ask configuration
+
+The `omc ask` command routes a prompt to Claude, Codex, or Gemini and saves the result as a reusable artifact.
+
+<ParamField path="env.OMC_ASK_ADVISOR_SCRIPT" type="string">
+  Path to the advisor script used by `omc ask`. Override this to point at a custom script that wraps your preferred CLI invocation.
+
+  ```bash
+  export OMC_ASK_ADVISOR_SCRIPT="/path/to/custom-advisor.sh"
+  ```
+
+  <Note>
+    The legacy alias `OMX_ASK_ADVISOR_SCRIPT` still works but is deprecated and will print a warning. Migrate to `OMC_ASK_ADVISOR_SCRIPT`.
+  </Note>
+</ParamField>
+
+<ParamField path="env.OMC_ASK_ORIGINAL_TASK" type="string">
+  The original task description passed to `omc ask`. OMC sets this automatically when invoking an advisor; you can set it manually to inject context into programmatic ask calls.
+
+  ```bash
+  export OMC_ASK_ORIGINAL_TASK="review the authentication module for security issues"
+  ```
+
+  <Note>
+    The legacy alias `OMX_ASK_ORIGINAL_TASK` still works but is deprecated. Migrate to `OMC_ASK_ORIGINAL_TASK`.
+  </Note>
+</ParamField>
+
+## State management
+
+<ParamField path="env.OMC_STATE_DIR" type="string">
+  Override the directory where OMC stores state. By default, state is written to `{worktree}/.omc/` and is lost when the worktree is deleted.
+
+  Setting this variable moves state storage to a centralized location, preserving it across worktree lifecycles:
+
+  ```bash
+  # Add to ~/.bashrc or ~/.zshrc
+  export OMC_STATE_DIR="$HOME/.claude/omc"
+  ```
+
+  OMC derives a stable project identifier from the git remote URL (or a hash of the directory path for local-only repos) and stores state at `$OMC_STATE_DIR/{project-identifier}/`.
+
+  If both a legacy `{worktree}/.omc/` directory and the centralized directory exist, OMC logs a notice and uses the centralized directory.
+</ParamField>
+
+## Other variables
+
+<ParamField path="env.OMC_PARALLEL_EXECUTION" type="string" default="true">
+  Enable or disable parallel agent execution. Set to `false` to force sequential execution, which can help with debugging or resource-constrained environments.
+
+  ```bash
+  export OMC_PARALLEL_EXECUTION=false
+  ```
+</ParamField>
+
+<ParamField path="env.OMC_LSP_TIMEOUT_MS" type="string" default="15000">
+  Timeout in milliseconds for LSP requests. Increase this value for large repositories or slow language servers.
+
+  ```bash
+  export OMC_LSP_TIMEOUT_MS=30000
+  ```
+</ParamField>

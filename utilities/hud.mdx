@@ -1,0 +1,144 @@
+---
+title: 'HUD'
+description: 'Real-time orchestration metrics in your Claude Code statusline.'
+---
+
+The HUD (Heads-Up Display) is a live statusline rendered inside Claude Code that surfaces orchestration state at a glance — active agents, todo progress, context usage, and the current execution mode — without interrupting your workflow.
+
+## Output format
+
+The HUD renders a single line prefixed with `[OMC]`:
+
+```
+[OMC] autopilot:execution | agents:3 | todos:2/5 | ctx:45%
+```
+
+### Field reference
+
+| Field | Format | Description |
+|-------|--------|-------------|
+| Mode and stage | `autopilot:execution` | The active orchestration mode and its current phase, separated by a colon. |
+| Agents | `agents:3` | Number of child agents currently running. |
+| Todos | `todos:2/5` | Completed todos out of the total in the active task list. |
+| Context | `ctx:45%` | Percentage of the context window currently consumed. |
+
+## Setup
+
+Run the HUD setup slash command inside Claude Code:
+
+```
+/oh-my-claudecode:hud setup
+```
+
+This registers the HUD hook and writes the initial configuration to `~/.claude/settings.json`.
+
+## Presets
+
+Presets control which elements are displayed and how densely they are packed.
+
+| Preset | Focus | What it shows |
+|--------|-------|---------------|
+| `minimal` | Clean status | Context bar only |
+| `focused` | Task progress | Todos, agents, active mode |
+| `full` | Everything | All elements enabled |
+| `analytics` | Cost tracking | Tokens, costs, efficiency |
+| `dense` | Compact all | All elements in compressed format |
+
+<Tip>
+The `focused` preset is the recommended starting point. It shows the information most useful during active development without overwhelming the statusline.
+</Tip>
+
+## Configuration
+
+Set your chosen preset in `~/.claude/settings.json`:
+
+```json
+{
+  "omcHud": {
+    "preset": "focused"
+  }
+}
+```
+
+For fine-grained control, enable or disable individual elements alongside a preset:
+
+```json
+{
+  "omcHud": {
+    "preset": "focused",
+    "elements": {
+      "agents": true,
+      "todos": true,
+      "contextBar": true,
+      "analytics": false
+    }
+  }
+}
+```
+
+### Available elements
+
+| Element | Description |
+|---------|-------------|
+| `agents` | Active agent count and status |
+| `todos` | Todo progress (completed / total) |
+| `ralph` | Ralph loop iteration count |
+| `autopilot` | Autopilot phase indicator |
+| `contextBar` | Context window usage percentage |
+| `analytics` | Token and cost summary |
+
+## CLI command
+
+Render the current HUD state directly from the terminal:
+
+```bash
+omc hud
+```
+
+This prints the same line that would appear in the statusline, which is useful for scripting or quick inspection outside an active Claude Code session.
+
+## Session data
+
+The HUD draws from state files that persist on disk throughout and after a session.
+
+<CardGroup cols={2}>
+  <Card title="Session summaries" icon="file-lines">
+    Structured JSON summaries written at session end.
+
+    ```
+    .omc/sessions/*.json
+    ```
+  </Card>
+  <Card title="Replay logs" icon="clock-rotate-left">
+    Append-only JSONL files recording every agent lifecycle and tool event.
+
+    ```
+    .omc/state/agent-replay-*.jsonl
+    ```
+  </Card>
+</CardGroup>
+
+### Replay log event types
+
+Each line in a replay log is a JSON object. The following event types are recorded:
+
+| Event | Description |
+|-------|-------------|
+| `agent_start` | Agent spawned with task info and parent mode |
+| `agent_stop` | Agent completed or failed, with duration |
+| `tool_start` | Tool invocation begins |
+| `tool_end` | Tool completes with timing and success flag |
+| `file_touch` | File modified by an agent |
+| `intervention` | System intervention triggered |
+
+#### Example replay entries
+
+```jsonl
+{"t":0.0,"agent":"a1b2c3d","agent_type":"executor","event":"agent_start","task":"Implement feature","parent_mode":"ultrawork"}
+{"t":5.2,"agent":"a1b2c3d","event":"tool_start","tool":"Read"}
+{"t":5.4,"agent":"a1b2c3d","event":"tool_end","tool":"Read","duration_ms":200,"success":true}
+```
+
+<Note>
+Replay logs and session summaries are written by the subagent tracker hook. They are available even when the HUD preset is set to `minimal`.
+</Note>

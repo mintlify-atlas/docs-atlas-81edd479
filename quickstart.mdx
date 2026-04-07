@@ -1,80 +1,153 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Install oh-my-claudecode and run your first orchestrated task in under 5 minutes."
 ---
 
-## Get started in three steps
+## Prerequisites
 
-Get your documentation site running locally and make your first customization.
+Before installing OMC, make sure you have:
 
-### Step 1: Set up your local environment
+- **[Claude Code](https://docs.anthropic.com/claude-code)** installed and working
+- **Claude Max or Pro subscription**, or an `ANTHROPIC_API_KEY` environment variable set
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+<Note>
+  OMC is installed as a Claude Code plugin. You run the install commands from inside a Claude Code session, not from your terminal.
+</Note>
 
-### Step 2: Deploy your changes
+## Install the plugin
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+Open Claude Code and run these two commands:
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+```bash
+/plugin marketplace add https://github.com/Yeachan-Heo/oh-my-claudecode
+```
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+```bash
+/plugin install oh-my-claudecode
+```
 
-### Step 3: Go live
+The first command registers the OMC GitHub repository as a plugin source. The second command downloads and installs the plugin into Claude Code.
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+## Run setup
+
+After installation, initialize OMC by running:
+
+```bash
+/omc-setup
+```
+
+This generates a `CLAUDE.md` configuration file, registers hooks into the Claude Code lifecycle, and makes all OMC agents and skills available. By default, setup writes to `~/.claude/CLAUDE.md` (global). To scope it to the current project only, use:
+
+```bash
+/oh-my-claudecode:omc-setup --local
+```
+
+<Tip>
+  Use `--local` when you want OMC configuration checked into a specific project repository, or when you share a machine and need per-project isolation.
+</Tip>
+
+## Your first task
+
+OMC is now ready. Type the following directly in Claude Code:
+
+```
+autopilot: build a hello world app
+```
+
+That single line activates the full autopilot pipeline. OMC will handle everything from requirements through working, verified code.
+
+## What happens during autopilot
+
+When OMC detects the `autopilot` keyword, it runs a five-stage pipeline automatically:
+
+<Steps>
+  <Step title="Expansion">
+    The `analyst` and `architect` agents analyze the task, clarify hidden requirements, and produce a technical specification. Ambiguities are resolved before a single line of code is written.
+  </Step>
+  <Step title="Planning">
+    The `planner` agent decomposes the specification into a sequenced execution plan. The `critic` agent independently reviews the plan and flags gaps or risks. Both must reach consensus before execution begins.
+  </Step>
+  <Step title="Execution">
+    The `executor` agent (or multiple agents in parallel, when tasks are independent) writes the code. OMC distributes work across agents automatically based on the plan.
+  </Step>
+  <Step title="QA">
+    The build is run, tests are executed, and any failures are fixed automatically. OMC loops through build-and-fix cycles until the build succeeds and all tests pass.
+  </Step>
+  <Step title="Validation">
+    Specialist agents perform a final review covering functionality, security, and code quality. Work is marked complete only after all reviewers pass. If issues are found, they are fixed and reviewed again.
+  </Step>
+</Steps>
+
+## Reading the HUD
+
+While the pipeline runs, the Claude Code statusline shows live progress:
+
+```
+[OMC] autopilot:execution | agents:3 | todos:2/5 | ctx:45%
+```
+
+| Field | What it means |
+|---|---|
+| `autopilot:execution` | Current stage in the pipeline |
+| `agents:3` | Number of agents currently active |
+| `todos:2/5` | Tasks completed out of total tasks |
+| `ctx:45%` | Context window consumed so far |
+
+To configure the HUD display or switch presets, run:
+
+```bash
+/oh-my-claudecode:hud setup
+```
+
+## Other ways to start
+
+Autopilot runs the full five-stage pipeline, which is right for feature-sized work. For smaller tasks, use a targeted keyword instead:
+
+<CodeGroup>
+
+```bash Code analysis
+analyze why this test is failing
+```
+
+```bash Parallel fixes
+ulw fix all TypeScript errors
+```
+
+```bash Codebase search
+deepsearch for files that handle authentication
+```
+
+```bash Persistent completion
+ralph: refactor the auth module
+```
+
+</CodeGroup>
+
+Each keyword activates a single appropriate agent or mode — no full pipeline required.
+
+## If you are not sure what to build
+
+If your idea is vague or you want OMC to help clarify requirements before writing any code, use the deep interview skill:
+
+```
+/deep-interview "I want to build a task management app"
+```
+
+The deep interview uses Socratic questioning to surface hidden assumptions, measure clarity across weighted dimensions, and produce a concrete specification before execution begins.
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
-
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Installation" icon="download" href="/installation">
+    Setup scopes, verification, update procedure, and platform support details.
+  </Card>
+  <Card title="Team mode" icon="people-group" href="/modes/team">
+    The canonical staged pipeline for coordinated multi-agent work.
+  </Card>
+  <Card title="Magic keywords" icon="wand-magic-sparkles" href="/reference/magic-keywords">
+    Full list of keywords that activate OMC workflows inline.
+  </Card>
+  <Card title="Agents" icon="robot" href="/agents/overview">
+    The 19+ specialized agents OMC uses and when each is activated.
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

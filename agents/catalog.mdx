@@ -1,0 +1,394 @@
+---
+title: "Agent catalog"
+description: "All 29 OMC agents with their default model, lane, and role description."
+---
+
+OMC provides 29 agents organized into 4 lanes. Many roles have tiered variants (e.g., `executor-low` on Haiku, `executor` on Sonnet, `executor-high` on Opus) to balance cost and reasoning depth. Every agent is invoked with the `oh-my-claudecode:` prefix.
+
+## Agent routing table
+
+| Domain | LOW (Haiku) | MEDIUM (Sonnet) | HIGH (Opus) |
+| ------ | ----------- | --------------- | ----------- |
+| Analysis/Architecture | `architect-low` | `architect-medium` | `architect` |
+| Execution | `executor-low` | `executor` | `executor-high` |
+| Search | `explore` | — | `explore-high` |
+| Research | — | `document-specialist` | — |
+| Frontend/Design | `designer-low` | `designer` | `designer-high` |
+| Documentation | `writer` | — | — |
+| Visual analysis | — | `vision` | — |
+| Planning | — | — | `planner` |
+| Critique | — | — | `critic` |
+| Pre-planning analysis | — | — | `analyst` |
+| QA testing | — | `qa-tester` | — |
+| Evidence tracing | — | `tracer` | — |
+| Security review | `security-reviewer-low` | — | `security-reviewer` |
+| Build/Debug | — | `debugger` | — |
+| Test-driven development | — | `test-engineer` | — |
+| Code review | — | — | `code-reviewer` |
+| Data science | — | `scientist` | `scientist-high` |
+| Git operations | — | `git-master` | — |
+| Code simplification | — | — | `code-simplifier` |
+
+<AccordionGroup>
+  <Accordion title="Build/Analysis lane" icon="hammer">
+    Covers the full development lifecycle from codebase exploration through verified completion.
+
+    <AccordionGroup>
+      <Accordion title="explore — Haiku">
+        **Role:** Codebase discovery, file and symbol mapping.
+
+        `explore` is the fastest and cheapest agent in the build lane. Use it to answer questions like "which files use this symbol?" or "where is the config loaded?" before any heavier agent work begins.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:explore",
+          prompt="Find all files that import the auth middleware"
+        )
+        ```
+
+        **Does:** File search, symbol lookup, directory mapping, pattern matching.
+
+        **Does not:** Analyze requirements, implement changes, or run builds.
+      </Accordion>
+
+      <Accordion title="analyst — Opus">
+        **Role:** Requirements analysis, hidden constraint discovery.
+
+        `analyst` reads product intent and surfaces what is missing before any planning or implementation begins. It finds acceptance criteria gaps, implicit assumptions, and scope ambiguities that would cause rework later.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:analyst",
+          prompt="Review the requirements for the payment flow and identify hidden constraints"
+        )
+        ```
+
+        **Does:** Requirement gap detection, constraint identification, acceptance criteria formulation.
+
+        **Does not:** Code analysis, planning, or implementation.
+      </Accordion>
+
+      <Accordion title="planner — Opus">
+        **Role:** Task sequencing, execution plan creation.
+
+        `planner` takes a set of requirements and produces a dependency-ordered execution plan. It flags risks, parallelization opportunities, and external blockers. Its output is the input for `critic` review before `executor` begins.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:planner",
+          prompt="Create an execution plan for migrating the user table to the new schema"
+        )
+        ```
+
+        **Does:** Task decomposition, dependency ordering, risk flagging.
+
+        **Does not:** Requirements analysis, plan quality review.
+      </Accordion>
+
+      <Accordion title="architect — Opus">
+        **Role:** System design, interface definition, trade-off analysis.
+
+        `architect` reasons about long-horizon structural decisions. It defines module boundaries, data flow, API contracts, and technology trade-offs. Use it when changes affect the shape of the system, not just its behavior.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:architect",
+          prompt="Design the caching layer for the API gateway"
+        )
+        ```
+
+        **Does:** System design, interface definition, trade-off analysis, code analysis, debugging, verification.
+
+        **Does not:** Requirements gathering, planning.
+      </Accordion>
+
+      <Accordion title="debugger — Sonnet">
+        **Role:** Root-cause analysis, build error resolution.
+
+        `debugger` traces failures to their source. It reads build output, stack traces, and test failures, then hypothesizes causes and verifies them with evidence. Use it for compilation errors, runtime crashes, and regressions.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:debugger",
+          prompt="Find the root cause of the failing integration test in src/api/auth.test.ts"
+        )
+        ```
+
+        **Does:** Root-cause analysis, hypothesis generation and testing, build error resolution.
+
+        **Does not:** Requirements analysis, architectural decisions.
+      </Accordion>
+
+      <Accordion title="executor — Sonnet">
+        **Role:** Code implementation, refactoring.
+
+        `executor` writes and modifies code. It is the primary implementation agent for feature work, bug fixes, and refactoring. For complex changes, promote it to Opus. For trivial changes, demote it to Haiku.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:executor",
+          model="sonnet",
+          prompt="Implement the password reset endpoint per the plan in .omc/plans/auth-reset.md"
+        )
+        ```
+
+        **Does:** Code implementation, refactoring, applying plans from other agents.
+
+        **Does not:** Root-cause analysis, design decisions, test strategy.
+      </Accordion>
+
+      <Accordion title="verifier — Sonnet">
+        **Role:** Completion verification, test adequacy confirmation.
+
+        `verifier` checks that work is actually done. It runs builds, tests, and lint; reads output; and confirms each acceptance criterion is met with fresh evidence. It does not accept stale output or assumed success.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:verifier",
+          prompt="Verify that all acceptance criteria in .omc/prd.json are met"
+        )
+        ```
+
+        Verification checks include: BUILD, TEST, LINT, FUNCTIONALITY, TODO, ERROR_FREE. Evidence must be fresh (within 5 minutes) and include actual command output.
+
+        **Does:** Completion verification, evidence collection, test adequacy assessment.
+
+        **Does not:** Implementation, design, or root-cause analysis.
+      </Accordion>
+
+      <Accordion title="tracer — Sonnet">
+        **Role:** Evidence-driven causal tracing, competing hypothesis analysis.
+
+        `tracer` builds a causal chain from symptom to root cause using only observable evidence. It generates multiple competing hypotheses and eliminates them systematically rather than guessing.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:tracer",
+          prompt="Trace why the API returns 403 intermittently for authenticated users"
+        )
+        ```
+
+        **Does:** Evidence-driven causal tracing, hypothesis generation and elimination, timeline reconstruction.
+
+        **Does not:** Implementation, planning, or architectural decisions.
+      </Accordion>
+    </AccordionGroup>
+  </Accordion>
+
+  <Accordion title="Review lane" icon="shield-check">
+    Quality gates applied before work is considered done. Catches correctness, compatibility, and security issues.
+
+    <AccordionGroup>
+      <Accordion title="security-reviewer — Sonnet">
+        **Role:** Security vulnerabilities, trust boundaries, authn/authz review.
+
+        `security-reviewer` audits code for exploitable flaws. It examines input validation, authentication flows, authorization checks, secrets handling, and injection vectors. Use it before any auth-related or externally-facing code ships.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:security-reviewer",
+          prompt="Review the new OAuth2 callback handler for security vulnerabilities"
+        )
+        ```
+
+        **Does:** Vulnerability identification, trust boundary mapping, authn/authz review.
+
+        **Does not:** Code correctness review, performance analysis.
+      </Accordion>
+
+      <Accordion title="code-reviewer — Opus">
+        **Role:** Comprehensive code review, API contracts, backward compatibility.
+
+        `code-reviewer` is the highest-tier reviewer. It checks logic correctness, maintainability, anti-patterns, API contract stability, and backward compatibility. Use it for changes spanning many files or touching public interfaces.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:code-reviewer",
+          prompt="Review the changes in PR #142 for correctness and API contract stability"
+        )
+        ```
+
+        **Does:** Logic review, API contract review, backward compatibility check, maintainability assessment.
+
+        **Does not:** Security-specific review (use `security-reviewer` for that).
+      </Accordion>
+    </AccordionGroup>
+  </Accordion>
+
+  <Accordion title="Domain lane" icon="layers">
+    Domain experts called in when a task requires specialized knowledge beyond the core build cycle.
+
+    <AccordionGroup>
+      <Accordion title="test-engineer — Sonnet">
+        **Role:** Test strategy, coverage, flaky-test hardening.
+
+        `test-engineer` designs and writes tests. It identifies coverage gaps, recommends test types (unit, integration, end-to-end), and hardens flaky tests. Use it when you need a test strategy rather than just a few test cases.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:test-engineer",
+          prompt="Design a test strategy for the payment processing module"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="designer — Sonnet">
+        **Role:** UI/UX architecture, interaction design.
+
+        `designer` works on visual and interaction problems. It structures component hierarchies, defines interaction flows, and recommends design patterns. Use it for UI components, layout systems, and user-facing interaction design.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:designer",
+          prompt="Design the component hierarchy for the dashboard layout"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="writer — Haiku">
+        **Role:** Documentation, migration notes.
+
+        `writer` produces human-readable text: API docs, migration guides, changelogs, and inline comments. It runs on Haiku because documentation tasks rarely require deep reasoning — they require clarity and speed.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:writer",
+          prompt="Write migration notes for the v3 to v4 API changes"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="qa-tester — Sonnet">
+        **Role:** Interactive CLI/service runtime validation via tmux.
+
+        `qa-tester` validates running software by interacting with it directly — starting servers, sending requests, checking responses, and exercising edge cases. It uses tmux to manage interactive sessions.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:qa-tester",
+          prompt="Start the dev server and validate the login flow end-to-end"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="scientist — Sonnet">
+        **Role:** Data analysis, statistical research.
+
+        `scientist` applies analytical methods to data problems. It writes analysis scripts, interprets results, and surfaces statistically significant findings. Use it for benchmark analysis, experiment result interpretation, and data pipeline validation.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:scientist",
+          prompt="Analyze the latency data in .omc/research/benchmark.csv and identify regressions"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="git-master — Sonnet">
+        **Role:** Git operations, commits, rebase, history management.
+
+        `git-master` handles all version control work. It writes commit messages, manages branch history, performs interactive rebases, and resolves merge conflicts with awareness of semantic history.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:git-master",
+          prompt="Create atomic commits for the changes in the auth module"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="document-specialist — Sonnet">
+        **Role:** External documentation, API/SDK reference lookup.
+
+        `document-specialist` researches external sources — library docs, API references, SDK guides — to answer questions that require reading third-party documentation. Use it before implementing with an unfamiliar API or library.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:document-specialist",
+          prompt="Look up the correct way to handle pagination in the Stripe API"
+        )
+        ```
+      </Accordion>
+
+      <Accordion title="vision — Sonnet">
+        **Role:** Image, screenshot, and diagram analysis.
+
+        `vision` processes visual inputs — UI screenshots, architecture diagrams, wireframes — and produces structured descriptions, comparisons, or action recommendations. Use it to compare a reference design with an implementation, or to extract structure from a diagram.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:vision",
+          prompt="Compare the reference screenshot against the current UI and list visual differences"
+        )
+        ```
+
+        **Does:** Image description, visual diff, diagram extraction.
+
+        **Does not:** Implement UI changes or write code.
+      </Accordion>
+
+      <Accordion title="code-simplifier — Opus">
+        **Role:** Code clarity, simplification, maintainability improvement.
+
+        `code-simplifier` reduces complexity without changing behavior. It eliminates dead code, flattens unnecessary abstractions, and improves naming. It runs on Opus because simplification requires deep reasoning about what is and is not needed.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:code-simplifier",
+          prompt="Simplify the auth middleware without changing its behavior"
+        )
+        ```
+
+        `code-simplifier` can also run automatically via the Stop hook when enabled in config:
+
+        ```json
+        {
+          "codeSimplifier": {
+            "enabled": true,
+            "extensions": [".ts", ".tsx", ".js", ".jsx", ".py", ".go", ".rs"],
+            "maxFiles": 10
+          }
+        }
+        ```
+      </Accordion>
+    </AccordionGroup>
+  </Accordion>
+
+  <Accordion title="Coordination lane" icon="git-merge">
+    Challenges plans and designs produced by other agents. A plan passes only when `critic` can find no remaining gaps.
+
+    <AccordionGroup>
+      <Accordion title="critic — Opus">
+        **Role:** Gap analysis of plans and designs, multi-angle review.
+
+        `critic` adversarially reviews plans and designs. It looks for unstated assumptions, missing edge cases, contradictions, and scope gaps. In the `ralplan` skill, `critic` participates in a consensus loop with `planner` and `architect` until all three agree.
+
+        ```typescript
+        Task(
+          subagent_type="oh-my-claudecode:critic",
+          prompt="Review the execution plan in .omc/plans/auth-refactor.md for gaps and risks"
+        )
+        ```
+
+        **Does:** Plan gap analysis, design challenge, multi-angle review, consensus participation.
+
+        **Does not:** Requirements analysis, code analysis, implementation.
+      </Accordion>
+    </AccordionGroup>
+  </Accordion>
+</AccordionGroup>
+
+## Tier variants
+
+Several agents have explicit tier variants for cost optimization. These are separate agent entries in the registry:
+
+| Base agent | Haiku variant | Opus variant |
+| ---------- | ------------- | ------------ |
+| `executor` | `executor-low` | `executor-high` |
+| `architect` | `architect-low` | `architect` (default is Opus) |
+| `designer` | `designer-low` | `designer-high` |
+| `security-reviewer` | `security-reviewer-low` | `security-reviewer` (default is Opus) |
+| `explore` | `explore` (default is Haiku) | `explore-high` |
+| `scientist` | — | `scientist-high` |
+
+Use `explore-high` for large codebases where Haiku misses complex symbol relationships. Use `executor-low` for trivial single-line fixes to minimize cost.

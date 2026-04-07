@@ -1,0 +1,206 @@
+---
+title: 'MCP tools'
+description: 'Internal MCP tools used by oh-my-claudecode agents for state management, code intelligence, and coordination.'
+---
+
+oh-my-claudecode registers a set of MCP (Model Context Protocol) servers that expose tools for state management, persistent memory, code intelligence, and inter-agent coordination. These tools are used internally by agents during task execution — you do not invoke them directly.
+
+Run `omc setup` to register all MCP servers. Run `omc doctor` to verify that they are active.
+
+<Note>
+All tools listed here are available to agents once `omc setup` has been run. Users interact with the higher-level skills and slash commands; agents call these tools under the hood.
+</Note>
+
+## State tools
+
+State tools manage the lifecycle of OMC execution modes (autopilot, ralph, ultrawork, team, and others). Each mode records its current phase, active status, and configuration in a state file.
+
+**Storage path:** `.omc/state/`
+
+```
+.omc/state/
+├── sessions/{sessionId}/
+│   ├── autopilot-state.json
+│   ├── ralph-state.json
+│   └── ultrawork-state.json
+├── autopilot-state.json
+├── ralph-state.json
+└── ultrawork-state.json
+```
+
+<CardGroup cols={2}>
+  <Card title="state_read" icon="folder-open">
+    Reads the persisted state for a given mode. Returns an empty response if no state file exists.
+
+    ```
+    state_read(mode="ralph")
+    state_read(mode="ralph", session_id="abc123")
+    ```
+  </Card>
+  <Card title="state_write" icon="floppy-disk">
+    Saves state for a given mode. Called on mode start, phase transitions, and completion.
+
+    ```
+    state_write(mode="ralph", state={
+      active: true,
+      current_phase: "execution",
+      iteration: 3
+    })
+    ```
+  </Card>
+  <Card title="state_clear" icon="trash">
+    Deletes the state file for a given mode. Used during cancel and cleanup flows.
+
+    ```
+    state_clear(mode="ralph")
+    ```
+  </Card>
+  <Card title="state_list_active" icon="list">
+    Returns all session IDs and their active modes under `.omc/state/sessions/`.
+
+    ```
+    state_list_active()
+    ```
+  </Card>
+</CardGroup>
+
+## Notepad tools
+
+Notepad is a persistent note system that survives context window compaction. When long sessions push early context out of the window, notepad contents are restored automatically.
+
+**Storage path:** `.omc/notepad.md`
+
+| Tool | Purpose |
+|------|---------|
+| `notepad_read` | Reads the full contents of the notepad |
+| `notepad_write_priority` | Saves a note at the highest priority — restored first during compaction. Use for critical constraints and architecture decisions. |
+| `notepad_write_working` | Saves the current working context. Use for progress tracking and next steps. |
+| `notepad_prune` | Cleans up old or unnecessary notes to prevent unbounded growth |
+
+## Project memory tools
+
+Project memory stores long-term per-project knowledge that persists across sessions. Agents use it to quickly understand project structure, rules, and learned patterns without re-reading the codebase.
+
+**Storage path:** `.omc/project-memory.json`
+
+| Tool | Purpose |
+|------|---------|
+| `project_memory_read` | Reads all stored notes and directives for the project |
+| `project_memory_write` | Overwrites project memory entirely — use with caution |
+| `project_memory_add_note` | Adds a factual note (project structure, patterns, learned knowledge) |
+
+<Tip>
+Prefer `project_memory_add_note` over `project_memory_write` for incremental updates. `project_memory_write` replaces all existing content.
+</Tip>
+
+## LSP tools
+
+LSP tools provide Language Server Protocol-based code intelligence. A language server must be installed for the target language (e.g. `typescript-language-server`, `pylsp`, `rust-analyzer`).
+
+Run `lsp_servers()` to check which language servers are installed and active.
+
+<CardGroup cols={2}>
+  <Card title="Diagnostics" icon="triangle-exclamation">
+    **`lsp_diagnostics`** — errors, warnings, and hints for a single file
+
+    **`lsp_diagnostics_directory`** — project-wide diagnostics for a directory
+  </Card>
+  <Card title="Symbol navigation" icon="magnifying-glass">
+    **`lsp_document_symbols`** — structural outline of a file (functions, classes, interfaces)
+
+    **`lsp_workspace_symbols`** — search symbols by name across the entire workspace
+  </Card>
+  <Card title="Type information" icon="circle-info">
+    **`lsp_hover`** — type information and documentation at a source position
+
+    **`lsp_find_references`** — all usage locations of a symbol
+  </Card>
+  <Card title="Refactoring" icon="arrows-rotate">
+    **`lsp_prepare_rename`** — validate whether a rename is safe at a position
+
+    **`lsp_rename`** — rename a symbol across the entire project
+  </Card>
+</CardGroup>
+
+Additional LSP tools: `lsp_goto_definition`, `lsp_code_actions`, `lsp_code_action_resolve`, `lsp_servers`.
+
+Set `OMC_LSP_TIMEOUT_MS` to increase the request timeout for large repositories (default: `15000` ms).
+
+## AST Grep tools
+
+AST Grep tools use [@ast-grep/napi](https://ast-grep.github.io/) to search and transform code at the structural level. Because they operate on the Abstract Syntax Tree rather than raw text, they match code structure precisely regardless of whitespace or formatting.
+
+| Tool | Purpose |
+|------|---------|
+| `ast_grep_search` | Search code by structural pattern |
+| `ast_grep_replace` | Transform code by structural pattern. Run with `dryRun=true` first to review changes. |
+
+**Supported languages:** TypeScript, JavaScript, TSX, JSX, Python, Go, Rust, Java, C, C++, C#, Ruby, Swift, Kotlin, and most major languages.
+
+<CodeGroup>
+
+```text ast_grep_search
+ast_grep_search(
+  pattern="console.log($$$ARGS)",
+  lang="typescript"
+)
+```
+
+```text ast_grep_replace
+ast_grep_replace(
+  pattern="console.log($$$ARGS)",
+  replacement="logger.info($$$ARGS)",
+  lang="typescript",
+  dryRun=true
+)
+```
+
+</CodeGroup>
+
+## Trace tools
+
+Trace tools analyze agent flow data for debugging and performance analysis. They read from the replay logs written during session execution.
+
+| Tool | Output |
+|------|--------|
+| `trace_timeline` | Chronological list of hook events, keyword detections, skill activations, agent turns, and tool calls |
+| `trace_summary` | Aggregate statistics: turn counts, timing, token usage, tool bottlenecks, and mode transitions |
+
+## Session search
+
+`session_search` searches previous local session history and returns matching excerpts with session IDs, timestamps, and source paths.
+
+```
+session_search(query="authentication refactor")
+```
+
+## Python REPL
+
+`python_repl` provides a persistent Python execution environment where state (variables, imports, functions) is maintained across calls within a session. Used by the `scientist` agent for data analysis, cost estimation, and file processing.
+
+```python
+python_repl(code="import pandas as pd; df = pd.read_csv('data.csv')")
+python_repl(code="print(df.describe())")  # df is still available
+```
+
+## Shared memory tools
+
+Shared memory enables agents to exchange data across team boundaries during coordinated workflows.
+
+| Tool | Purpose |
+|------|---------|
+| `shared_memory_write` | Write a value under a named key |
+| `shared_memory_read` | Read a value by key |
+| `shared_memory_list` | List all active keys |
+| `shared_memory_delete` | Remove a specific key |
+| `shared_memory_cleanup` | Remove all entries |
+
+## Skills tools
+
+Internal tools used by the runtime to load and list available skills. These are called automatically when a session starts.
+
+| Tool | Purpose |
+|------|---------|
+| `load_omc_skills_local` | Load skills from `.omc/skills/` in the current project |
+| `load_omc_skills_global` | Load skills from `~/.claude/skills/` |
+| `list_omc_skills` | List all available skills (built-in, local, and global) |

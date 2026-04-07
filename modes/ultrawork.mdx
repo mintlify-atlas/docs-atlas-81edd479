@@ -1,0 +1,103 @@
+---
+title: "Ultrawork"
+description: "Maximum parallelism execution engine. Launches multiple agents simultaneously for independent tasks. Triggered by 'ultrawork' or 'ulw'."
+---
+
+Ultrawork is a parallel execution engine that runs multiple agents simultaneously. It is a composable component — not a standalone persistence mode — providing parallelism and smart model routing without persistence, verification loops, or state management.
+
+## Magic keyword triggers
+
+Ultrawork activates automatically when your prompt contains:
+
+- `ultrawork`
+- `ulw`
+
+```
+ulw fix all TypeScript errors
+ultrawork implement user authentication with OAuth
+```
+
+## How it works
+
+When ultrawork activates, it:
+
+1. Classifies tasks by independence — which can run in parallel vs which have dependencies
+2. Routes each task to the correct model tier based on complexity
+3. Fires all independent tasks simultaneously using parallel agent calls
+4. Runs dependent tasks sequentially once their prerequisites complete
+5. Uses `run_in_background: true` for long operations (builds, installs, test suites)
+
+```
+Task 1 ──────────────────────────────> complete
+Task 2 ──────────────────────────────> complete   (all fired at once)
+Task 3 ──────────────────────────────> complete
+         └── Task 4 (depends on 3) ──> complete   (runs after Task 3)
+```
+
+## Model routing
+
+Ultrawork routes each task to the appropriate tier:
+
+| Complexity | Tier | Model |
+| ---------- | ---- | ----- |
+| Simple lookups, definitions | LOW | Haiku |
+| Standard implementation | MEDIUM | Sonnet |
+| Complex analysis, refactoring | HIGH | Opus |
+
+## Difference from Team mode
+
+| | Ultrawork | Team |
+| --- | --------- | ---- |
+| **Workers** | Agents fired in parallel by orchestrator | N coordinated agents with task list |
+| **Communication** | No inter-agent messaging | `SendMessage` between workers and lead |
+| **Persistence** | None (use ralph for persistence) | Full state machine with resume |
+| **Verification** | Lightweight (build + tests pass) | `verifier` agent + staged gates |
+| **Best for** | Burst fixes, parallel refactors | Coordinated multi-agent work |
+
+## When to use ultrawork
+
+Ultrawork is the right choice when:
+
+- You have multiple independent changes that don't need inter-agent coordination
+- You want fast parallel execution without Team's orchestration overhead
+- You need burst fixes across many files simultaneously (e.g., TypeScript errors, lint violations, naming refactors)
+- You are running a one-off parallel refactor where resume capability is not required
+
+<Warning>
+  Ultrawork provides only lightweight verification (build passes, tests pass, no new errors introduced). For tasks that require guaranteed completion with architect sign-off, use `ralph` instead — ralph includes ultrawork.
+</Warning>
+
+## Relationship to other modes
+
+```
+ralph (persistence + verification)
+ └── includes: ultrawork (parallel execution)
+
+autopilot (full lifecycle pipeline)
+ └── includes: ralph
+      └── includes: ultrawork
+```
+
+Ultrawork is the parallelism layer. Ralph adds persistence and comprehensive verification. Autopilot adds the full 5-phase lifecycle on top.
+
+## Example
+
+Fix TypeScript errors in parallel across the project:
+
+```
+ulw fix all TypeScript errors
+```
+
+Implement multiple independent features simultaneously:
+
+```
+ultrawork implement user authentication with OAuth
+```
+
+## Stopping ultrawork
+
+```
+stopomc
+cancelomc
+/oh-my-claudecode:cancel
+```

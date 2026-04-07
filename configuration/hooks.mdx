@@ -1,0 +1,216 @@
+---
+title: 'Hooks'
+description: 'How OMC hooks extend Claude Code lifecycle events to inject context, enforce continuation, and manage state.'
+---
+
+Hooks are scripts that fire automatically in response to Claude Code lifecycle events. OMC ships with 20 hooks that extend Claude Code with magic keyword detection, context-resistant memory, quality enforcement, and mode persistence.
+
+## How hooks work
+
+Hooks are defined in a `hooks.json` file that Claude Code reads at startup. Each entry maps a lifecycle event to one or more scripts:
+
+```json
+{
+  "EventName": [
+    {
+      "matcher": "*",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node scripts/hook-script.mjs",
+          "timeout": 5
+        }
+      ]
+    }
+  ]
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `EventName` | The Claude Code lifecycle event to listen for |
+| `matcher` | Condition for running the hook (`*` matches all) |
+| `command` | The script to execute |
+| `timeout` | Maximum execution time in seconds |
+
+Hook scripts write their output to stdout. Claude Code injects this output into the session via `<system-reminder>` tags, making it visible to Claude without interrupting the conversation flow.
+
+## Hook categories
+
+### Core hooks
+
+Core hooks handle orchestration, keyword detection, and mode persistence — the foundational behaviors that enable OMC's skill system.
+
+<AccordionGroup>
+  <Accordion title="keyword-detector" defaultOpen>
+    **Event**: `UserPromptSubmit`
+
+    Detects magic keywords in user prompts and activates the corresponding skill. When you type `autopilot build me a REST API`, the keyword-detector recognizes `autopilot` and injects the autopilot skill invocation before Claude processes the message.
+
+    The detector sanitizes the prompt first (stripping code blocks, URLs, and file paths) to avoid false positives, then matches keyword patterns against what remains.
+
+    Conflict resolution order (highest priority first): `cancel` > `ralph` > `autopilot` > `ultrawork`.
+
+    The detector is disabled inside team workers to prevent infinite spawning.
+
+    **Configurable keywords** (via `magicKeywords` in `config.jsonc`):
+
+    | Category | Default keywords |
+    |----------|-----------------|
+    | `ultrawork` | ultrawork, ulw, parallel |
+    | `search` | search, find, locate |
+    | `analyze` | analyze, investigate, examine |
+    | `ultrathink` | ultrathink, think, reason |
+
+    Keywords like `autopilot`, `ralph`, and `ccg` are hardcoded and cannot be changed via config.
+  </Accordion>
+
+  <Accordion title="persistent-mode">
+    **Event**: `Stop`
+
+    Keeps active execution modes (ralph, autopilot, ultrawork, ultraqa, team, pipeline) running by injecting a reinforcement message when Claude would otherwise stop.
+
+    When a mode is active, the hook injects: `"The boulder never stops"` — a signal to Claude to continue working rather than concluding.
+
+    The hook checks `.omc/state/` for active mode state files. State files older than 2 hours are treated as inactive to prevent stale state from blocking new sessions.
+
+    To cancel an active mode:
+
+    ```bash
+    /oh-my-claudecode:cancel
+    ```
+
+    or type `cancelomc` in the chat.
+  </Accordion>
+</AccordionGroup>
+
+### Context management hooks
+
+These hooks preserve information across context compaction events, where Claude's context window fills and older content is summarized away.
+
+<AccordionGroup>
+  <Accordion title="notepad">
+    A compaction-resistant memory system that survives context window resets.
+
+    - **Storage**: `.omc/notepad.md`
+    - **Fires on**: `SessionStart`, `PreCompact`
+
+    Supports three priority levels:
+
+    | Priority | MCP tool | Use for |
+    |----------|----------|---------|
+    | Priority | `notepad_write_priority` | Information that must never be lost |
+    | Working | `notepad_write_working` | Current work-in-progress status |
+    | Manual | `notepad_write_manual` | Manually recorded session notes |
+
+    Use `notepad_prune` to remove stale entries and `notepad_stats` to check storage usage.
+  </Accordion>
+
+  <Accordion title="project-memory">
+    Manages permanent project-level memory that persists across all sessions.
+
+    - **Storage**: `.omc/project-memory.json`
+    - **Fires on**: `SessionStart`, `PostToolUse`, `PreCompact`
+
+    Two types of stored data:
+
+    - **Notes**: Learned facts about the project (architecture patterns, bug history, past decisions)
+    - **Directives**: Standing instructions to follow when working on the project
+
+    Available MCP tools: `project_memory_read`, `project_memory_write`, `project_memory_add_note`, `project_memory_add_directive`.
+  </Accordion>
+
+  <Accordion title="pre-compact">
+    Fires immediately before context compaction to save work-in-progress state.
+
+    - **Event**: `PreCompact`
+    - **Behavior**: Summarizes and saves the current work state, in-progress TODOs, and critical context so work can resume after compaction without losing track.
+  </Accordion>
+</AccordionGroup>
+
+### Quality and verification hooks
+
+These hooks enforce code quality, track subagent activity, and handle permission validation.
+
+<AccordionGroup>
+  <Accordion title="permission-handler">
+    **Event**: `PermissionRequest` (Bash tool only)
+
+    Handles permission requests that arise during Bash command execution. Validates whether the requested operation is within the agent's allowed scope.
+  </Accordion>
+
+  <Accordion title="subagent-tracker">
+    **Events**: `SubagentStart`, `SubagentStop`
+
+    Records subagent spawn and completion events, including agent name, start time, and session information. After a subagent completes, the `verify-deliverables.mjs` script checks that expected outputs were produced.
+  </Accordion>
+
+  <Accordion title="code-simplifier">
+    **Event**: `Stop` (opt-in)
+
+    Automatically simplifies recently modified files when Claude finishes a response. This hook is disabled by default and must be explicitly enabled in your config.
+
+    The default model for `code-simplifier` is opus, since it performs deep reasoning about code structure and abstraction boundaries.
+  </Accordion>
+</AccordionGroup>
+
+## Lifecycle events
+
+OMC attaches hooks to 11 Claude Code lifecycle events:
+
+| Event | When it fires |
+|-------|--------------|
+| `UserPromptSubmit` | User submits a prompt |
+| `SessionStart` | New session begins |
+| `PreToolUse` | Immediately before a tool call |
+| `PermissionRequest` | Permission request during Bash execution |
+| `PostToolUse` | After a tool call completes |
+| `PostToolUseFailure` | After a tool call fails |
+| `SubagentStart` | A subagent is spawned |
+| `SubagentStop` | A subagent completes |
+| `PreCompact` | Immediately before context compaction |
+| `Stop` | Claude finishes a response |
+| `SessionEnd` | Session ends |
+
+## Disabling hooks
+
+### Disable all hooks
+
+Set `DISABLE_OMC` to any non-empty value to bypass every hook:
+
+```bash
+export DISABLE_OMC=1
+```
+
+This is useful when troubleshooting or when you need to run Claude Code without any OMC intervention.
+
+### Disable specific hooks
+
+Use `OMC_SKIP_HOOKS` with a comma-separated list of hook names:
+
+```bash
+export OMC_SKIP_HOOKS="keyword-detector,notepad"
+```
+
+<Warning>
+Disabling `keyword-detector` prevents magic keywords from activating skills. Disabling `persistent-mode` allows active modes to terminate early.
+</Warning>
+
+## Mode state files
+
+Execution modes write state to `.omc/state/`. The persistent-mode hook reads these files on every `Stop` event to decide whether to inject a continuation message.
+
+```json
+{
+  "active": true,
+  "started_at": "2025-01-15T10:30:00Z",
+  "prompt": "ultrawork implement auth",
+  "session_id": "abc123",
+  "project_path": "/path/to/project",
+  "iteration": 0,
+  "max_iterations": 10,
+  "last_checked_at": "2025-01-15T10:30:00Z"
+}
+```
+
+State files older than 2 hours are automatically treated as inactive. To manually clear all active mode state, run `/oh-my-claudecode:cancel`.
